@@ -362,6 +362,7 @@ function migrateToSites_() {
     var cur  = String(u.Site || '').toUpperCase().trim();
     var role = String(u.Role || '').toUpperCase();
 
+    if (roleSiteOptional_(role) && isSite_(cur)) return;   // a stock manager kept to one site
     if (!roleNeedsSite_(role)) {
       if (cur !== SITE_ALL) update_(SH.USERS, u.__row, { Site: SITE_ALL });
       return;

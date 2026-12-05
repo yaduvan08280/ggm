@@ -155,6 +155,12 @@ function uploadPunchReport(token, payload) {
         if (touchedB) { rng.setBackgrounds(bgs); if (year === t.year) dropDay_(site); }
       });
     });
+    // keep the punches themselves for the Supervisor Dashboard (Dashboard.gs)
+    try {
+      var keep = [];
+      Object.keys(byYear).forEach(function (y) { byYear[y].forEach(function (d) { keep.push(d); }); });
+      punchSave_(ss, keep, report, payload.file, user.username);
+    } catch (e) { console.error('punchSave_: ' + e); }
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -162,6 +168,10 @@ function uploadPunchReport(token, payload) {
   out.missing = Object.keys(report).filter(function (id) { return !onTabs[id]; });
   out.notOnAttendance = out.missing.length;
   out.dateFrom = dates[0]; out.dateTo = dates[dates.length - 1];
+  try {   // the dashboard shows one of these days: show the new figures
+    var dsh = ss.getSheetByName(DASH_TAB), dv = dsh ? dsh.getRange(DASH_DATE_ROW, DASH_DATE_COL).getValue() : null;
+    if (dv instanceof Date && dates.indexOf(Utilities.formatDate(dv, TZ, 'yyyy-MM-dd')) > -1) dashBuild_(ss);
+  } catch (e) { console.error('dashBuild_: ' + e); }
   logAudit_({ action: 'PUNCH_UPLOAD', value: out.file + ' · ' + out.compared + ' compared · ' + out.matched + ' fit (green) · ' + out.different + ' different (purple)', byUser: user.username, byRole: user.role });
   return out;
 }

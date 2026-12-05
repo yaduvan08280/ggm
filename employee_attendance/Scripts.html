@@ -1743,7 +1743,7 @@ function paintSalary() {
   $('salKpis').innerHTML = T ? `<div class="kpi-grid four">
       ${tile({ cls: 'k-ok', n: inr(T.net), lbl: 'Net pay', sub: inr(T.bank) + ' bank · ' + inr(T.cash) + ' cash', icon: 'rupee', sel: false, go: "pickSalFilter('all')" })}
       ${tile({ cls: 'k-blue', n: T.people, lbl: 'People paid', sub: T.held ? T.held + ' held' : 'nobody held', icon: 'users', sel: SAL.filter === 'held', go: "pickSalFilter('held')" })}
-      ${tile({ cls: 'k-amber', n: inr(T.gross), lbl: 'Gross', sub: dnum(T.payable) + ' payable days', icon: 'chart', go: "pickSalFilter('all')" })}
+      ${tile({ cls: 'k-amber', n: inr(T.gross), lbl: 'Gross', sub: dnum(T.payable) + ' payable days' + (T.allow ? ' · + ' + inr(T.allow) + ' allowances' : ''), icon: 'chart', go: "pickSalFilter('all')" })}
       ${tile({ cls: 'k-bad', n: inr(T.ded), lbl: 'Recovered', sub: T.bonus ? '+ ' + inr(T.bonus) + ' bonus' : 'advances, petrol, loans', icon: 'down', sel: SAL.filter === 'ded', go: "pickSalFilter('ded')" })}
     </div>` : '';
   // actions
@@ -1794,7 +1794,7 @@ function salRowHtml(r, inSheet) {
     <div class="rmain"><b>${hl(r.n, q)}</b>
       <small>${hl(r.id, q)} · ${hl(r.s, q)}${r.d ? ' · ' + hl(r.d, q) : ''}</small>
       <small>${r.held ? esc(r.ck.split(' · ')[0]) : esc(salDays(r)) + ' · ' + esc(r.pt) + ' ' + inr(r.b)}</small>
-      <div class="rtags">${r.mo ? `<span class="stamp ${r.mo === 'Bank' ? 's-ink' : 's-half'}">${esc(r.mo)}</span>` : ''}${r.f ? `<span class="stamp s-muted">${hl(r.f, q)}</span>` : ''}${ded ? `<span class="stamp s-absent">− ${inr(ded)}</span>` : ''}${r.bo ? `<span class="stamp s-full">+ ${inr(r.bo)}</span>` : ''}${r.ck && !r.held ? `<span class="stamp s-wait">${ic('alert')}note</span>` : ''}</div></div>
+      <div class="rtags">${r.mo ? `<span class="stamp ${r.mo === 'Bank' ? 's-ink' : 's-half'}">${esc(r.mo)}</span>` : ''}${r.f ? `<span class="stamp s-muted">${hl(r.f, q)}</span>` : ''}${ded ? `<span class="stamp s-absent">− ${inr(ded)}</span>` : ''}${(r.fo + r.ns) ? `<span class="stamp s-full">+ ${inr(r.fo + r.ns)} allow.</span>` : ''}${r.bo ? `<span class="stamp s-full">+ ${inr(r.bo)}</span>` : ''}${r.ck && !r.held ? `<span class="stamp s-wait">${ic('alert')}note</span>` : ''}</div></div>
     <div class="sal-amt"><b class="num">${r.held ? '—' : inr(r.net)}</b><small>${r.held ? 'held' : 'net'}</small></div></div>`;
 }
 function paintSalList() {
@@ -1824,6 +1824,7 @@ function openSalRow(i) {
         ${line('Payable days', dnum(r.pd), 'tot')}
         <tr class="grp"><td colspan="2">Pay</td></tr>
         ${line(esc(r.pt || 'Pay') + ' basic', inr(r.b))}${line('Rate per day', '₹' + dnum(r.r))}${line('Gross', inr(r.g), 'b')}
+        ${r.fo ? line('Food allowance', '+ ' + inr(r.fo)) : ''}${r.ns ? line('Night shift allowance', '+ ' + inr(r.ns)) : ''}
         ${r.bo ? line('Bonus / arrears', '+ ' + inr(r.bo)) : ''}${r.ad ? line('Cash advance', '− ' + inr(r.ad)) : ''}${r.pe ? line('Petrol', '− ' + inr(r.pe)) : ''}
         ${r.lo ? line('Loan EMI', '− ' + inr(r.lo)) : ''}${r.ot ? line('Other deduction', '− ' + inr(r.ot)) : ''}
         ${line('Net pay', r.held ? 'held' : inr(r.net), 'tot')}

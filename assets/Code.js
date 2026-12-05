@@ -26,10 +26,11 @@ var DATA_ROW = 4;
 var IN_TRANSFER = 'ASSET IN TRANSFER';
 var TRANSFER_DEST = 'TRANSFERRED LOCATION';
 
-var ALL_CATS = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'MISC.'];
+// TIP TRAILERS added 22 Nov 2026 (a column in every site's band of Owned By Us, Contractor Vehicles and For Forms).
+var ALL_CATS = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'TIP TRAILERS', 'MISC.'];
 
-// Contractor vehicles have six categories (no MISC).
-var CON_CATS = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.'];
+// Contractor vehicles: every category except MISC.
+var CON_CATS = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'TIP TRAILERS'];
 // Which vehicles are contractor-owned, so one that is in transit (in the shared
 // "Asset In Transfer" box) still lands back in the Contractors section.
 var OWNERS_TAB = 'Asset Owners';
@@ -47,7 +48,10 @@ var HIST_DETAIL = ['Sent By', 'Driver (sent)', 'Photos (sent)', 'Remarks (sent)'
 var CANCELLED_TAB = 'Cancelled Transfers';
 var CANCELLED_HEAD = ['Cancelled At', 'Cancelled By', 'Asset', 'Category', 'From', 'To', 'Driver', 'Sent At', 'Sent By', 'Photos', 'Remarks', 'Reason'];
 
-var TRANSFER_CAT_COLS = { 'EXCAVATOR': 4, 'VAN & TANKER': 5, 'VAN & TANKERS': 5, 'TRACTORS': 6, 'JCB': 7, 'DUMPERS': 8, 'CRAWLER/ COMP.': 9, 'MISCELLANEUOS': 10, 'MISC.': 10 };
+// Vehicle details sheet: the TIP TRAILER tab (made by the app with the first tip trailer).
+var TIP_TRAILER_HEAD = ['S.No.', 'Date', 'Company', 'Model', 'Registration No.', 'CHASIS NO.', 'Location', 'Owner Name', 'Photo'];
+
+var TRANSFER_CAT_COLS = { 'EXCAVATOR': 4, 'VAN & TANKER': 5, 'VAN & TANKERS': 5, 'TRACTORS': 6, 'JCB': 7, 'DUMPERS': 8, 'CRAWLER/ COMP.': 9, 'MISCELLANEUOS': 10, 'MISC.': 10, 'TIP TRAILERS': 11 };   // tip trailers: the "Other Asset Name" column (L)
 
 /** A category as the forms spell it -> the sheet's heading (TRACTOR -> TRACTORS, DUMPER -> DUMPERS ...). */
 function normCat_(cat) {
@@ -59,10 +63,11 @@ function normCat_(cat) {
   if (c === 'DUMPER') return 'DUMPERS';
   if (c === 'VAN & TANKER') return 'VAN & TANKERS';
   if (c === 'EXCAVATORS') return 'EXCAVATOR';
+  if (c.indexOf('TRAILER') > -1) return 'TIP TRAILERS';
   return c;
 }
 
-var IGNORE_WORDS = ['TONK', 'SANWARIYA', 'KHAKHUNDA', 'NEWAI', 'AMARGARH', 'KACHOLA FACTORY', 'EXCAVATOR', 'TRACTORS', 'VAN & TANKER', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'CRAWLER', 'MISC.', 'MISCELLANEUOS', 'NAN', 'NA', 'N/A'];
+var IGNORE_WORDS = ['TONK', 'SANWARIYA', 'KHAKHUNDA', 'NEWAI', 'AMARGARH', 'KACHOLA FACTORY', 'EXCAVATOR', 'TRACTORS', 'VAN & TANKER', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'CRAWLER', 'TIP TRAILERS', 'TIP TRAILER', 'MISC.', 'MISCELLANEUOS', 'NAN', 'NA', 'N/A'];
 
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
@@ -417,8 +422,10 @@ function updatePresentAssetsSafe() {
   var conTab = readSiteTab_(ss, CON_TAB);
   var blockData = {};
   LOCATION_BLOCKS.forEach(function(block) {
-    blockData[block.name] = { ci: { 'EXCAVATOR': [], 'TRACTORS': [], 'VAN & TANKERS': [], 'JCB': [], 'DUMPERS': [], 'CRAWLER/ COMP.': [], 'MISC.': [] },
-                              co: { 'EXCAVATOR': [], 'TRACTORS': [], 'VAN & TANKERS': [], 'JCB': [], 'DUMPERS': [], 'CRAWLER/ COMP.': [] }, kl: [] };
+    var ci = {}, co = {};
+    ALL_CATS.forEach(function (c) { ci[c] = []; });
+    CON_CATS.forEach(function (c) { co[c] = []; });
+    blockData[block.name] = { ci: ci, co: co, kl: [] };
   });
 
   for (var name in allAssets) {
@@ -461,6 +468,10 @@ function readRemoved_() {
     var t = r[0] ? new Date(r[0]).getTime() : 0, n = String(r[1]).trim().toUpperCase();
     if (n && t && (!map[n] || t > map[n])) map[n] = t;
   });
+  if (typeof scrapMoves_ === 'function') {                 // moved to Closed / Scrap counts the same (Scrap.js)
+    var sc = scrapMoves_();
+    Object.keys(sc).forEach(function (n) { if (!map[n] || sc[n] > map[n]) map[n] = sc[n]; });
+  }
   return map;
 }
 
@@ -707,6 +718,7 @@ function getVehicleDetailsFresh_(assetNames) {
       { name: 'MACHINE',        keyCol: 3, dateCol: 1, compCol: 2, modelCol: 4, chasCol: null, engCol: null, ownCol: 7, keyType: 'Name', serialCol: 5, photoCol: 8 },
       { name: 'CRAWLER/ COMP.', keyCol: 4, dateCol: 1, compCol: 2, modelCol: 3, chasCol: null, engCol: null, ownCol: 6, keyType: 'Serial No.', serialCol: 4, photoCol: 7 },
       { name: 'VAN & TANKERS',  keyCol: 5, dateCol: 1, compCol: 2, modelCol: 3, chasCol: 6, engCol: 7, ownCol: 8, keyType: 'Reg No.', serialCol: null, photoCol: 9 },
+      { name: 'TIP TRAILER',    keyCol: 4, dateCol: 1, compCol: 2, modelCol: 3, chasCol: 5, engCol: null, ownCol: 7, keyType: 'Reg No.', serialCol: null, photoCol: 8 },
       { name: 'MISC.',          keyCol: 2, dateCol: 1, compCol: 3, modelCol: 6, chasCol: null, engCol: null, ownCol: null, keyType: 'Name', serialCol: null, photoCol: 8 }
     ];
 
@@ -779,7 +791,9 @@ function getDashboardDataUI(token, siteNameIgnored) {
     }
     filteredHistory = filteredHistory.slice(0, 50);
     
-    return JSON.stringify({ ok: true, assets: filteredAssets, history: filteredHistory, vehicles: vehicleDict });
+    var scrap = [];
+    try { if (typeof scrapForPage_ === 'function') scrap = scrapForPage_(sess); } catch (e) { console.error('Scrap list: ' + e); }
+    return JSON.stringify({ ok: true, assets: filteredAssets, history: filteredHistory, vehicles: vehicleDict, scrap: scrap, boss: !!isBoss });
   } catch (err) { return JSON.stringify({ ok: false, error: String(err) }); }
 }
 
@@ -861,11 +875,15 @@ function processAddNewAsset(token, d) {
     var upperName = d.name.toUpperCase().trim();
     if (IGNORE_WORDS.includes(upperName)) return {success: false, message: 'Asset Name invalid!'};
     for(var k in allAssets) { if (k.toUpperCase().trim() === upperName) return {success: false, message: 'Asset Name already exists!'}; }
+    if (typeof readScrap_ === 'function') {
+      var sc = scrapOf_(readScrap_(ss), d.name);
+      if (sc && sc.status === SCRAP_TO_SELL) return {success: false, message: sc.name + ' is in Closed / Scrap (to be sold). Put it back from there instead of adding it again.'};
+    }
 
     var catDb = (d.cat === 'MISCELLANEUOS') ? 'MISC.' : d.cat; 
     var contractor = String(d.ownership || '').toUpperCase() === 'CONTRACTOR';
     var catIndex = contractor ? CON_CATS.indexOf(catDb) : ALL_CATS.indexOf(catDb);
-    if (contractor && catIndex === -1) return {success: false, message: 'A contractor vehicle can be an Excavator, Tractor, Van & Tanker, JCB, Dumper or Crawler / Comp. (the Contractors section has no Misc. column).'};
+    if (contractor && catIndex === -1) return {success: false, message: 'A contractor vehicle can be an Excavator, Tractor, Van & Tanker, JCB, Dumper, Crawler / Comp. or Tip Trailer (the Contractors section has no Misc. column).'};
     if (catIndex > -1) {
       // first free cell of that site's column (the column has no row limit)
       putSiteName_(readSiteTab_(ss, contractor ? CON_TAB : OWN_TAB), block.name, catDb, d.name);
@@ -877,9 +895,16 @@ function processAddNewAsset(token, d) {
     if (d.cat === 'EXCAVATOR') targetSheetName = 'MACHINE';
     if (d.cat === 'TRACTORS') targetSheetName = 'TRACTOR';
     if (d.cat === 'DUMPERS') targetSheetName = 'DUMPER';
+    if (d.cat === 'TIP TRAILERS') targetSheetName = 'TIP TRAILER';
 
     var extSS = SpreadsheetApp.openById(VEHICLE_SHEET_ID);
     var sh = extSS.getSheetByName(targetSheetName);
+    if (!sh && targetSheetName === 'TIP TRAILER') {          // first tip trailer: its details tab is made once
+      sh = extSS.insertSheet('TIP TRAILER');
+      sh.getRange(1, 1, 1, TIP_TRAILER_HEAD.length).setValues([TIP_TRAILER_HEAD]);
+      sh.getRange(1, 1, 1, TIP_TRAILER_HEAD.length).setFontWeight('bold');
+      sh.setFrozenRows(1);
+    }
     
     if(sh) {
       var lastRow = sh.getLastRow();
@@ -908,6 +933,9 @@ function processAddNewAsset(token, d) {
       } else if (targetSheetName === 'VAN & TANKERS') { 
         newRow = new Array(10).fill('');
         newRow[0] = sn; newRow[1] = d.date; newRow[2] = d.company; newRow[3] = d.model; newRow[4] = d.loc; newRow[5] = d.regNo; newRow[6] = d.chasis; newRow[7] = finalEngine; newRow[8] = d.owner; newRow[9] = photoUrls;
+      } else if (targetSheetName === 'TIP TRAILER') {
+        newRow = new Array(TIP_TRAILER_HEAD.length).fill('');
+        newRow[0] = sn; newRow[1] = d.date; newRow[2] = d.company; newRow[3] = d.model; newRow[4] = d.regNo; newRow[5] = d.chasis; newRow[6] = d.loc; newRow[7] = d.owner; newRow[8] = photoUrls;
       } else if (targetSheetName === 'MISC.') { 
         newRow = new Array(9).fill('');
         newRow[0] = sn; newRow[1] = d.date; newRow[2] = d.name; newRow[3] = d.company; newRow[5] = d.loc; newRow[6] = d.model; newRow[8] = photoUrls; 

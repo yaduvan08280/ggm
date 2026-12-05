@@ -441,6 +441,21 @@
       cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; transition: all 0.2s; }
     .own-opt.active { border-color: var(--accent2); background: #EFF6FF; color: var(--accent2); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12); }
     .own-opt[data-own="CONTRACTOR"].active { border-color: #D97706; background: #FFFBEB; color: #B45309; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12); }
+    /* Closed / Scrap */
+    .badge.sell { background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; }
+    .badge.sold { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .scrap-seg { display: inline-flex; background: #F1F5F9; border-radius: 12px; padding: 3px; gap: 2px; }
+    .scrap-seg button { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font: 600 13px var(--font-ui); color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .scrap-seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .scrap-seg b { font-family: var(--font-mono); margin-left: 6px; }
+    .scrap-hint { font-size: 12.5px; color: var(--muted); padding: 0 20px 10px; }
+    .scrap-sale { font-size: 13px; line-height: 1.5; }
+    .scrap-sale b { font-family: var(--font-mono); }
+    .scrap-sub { font-size: 12px; color: var(--muted); }
+    .btn-scrap-mini { border: 1px solid #FED7AA; background: #FFF7ED; color: #C2410C; border-radius: 8px; padding: 6px 10px; font: 600 12px var(--font-ui); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-sale-mini { border: 1px solid #A7F3D0; background: #ECFDF5; color: #047857; border-radius: 8px; padding: 6px 10px; font: 600 12px var(--font-ui); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .own-opt[data-paid].active { border-color: var(--green); background: #ECFDF5; color: #047857; box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12); }
+    .scrap-n { margin-left: auto; font-size: 11px; background: #FFEDD5; color: #C2410C; border-radius: 9px; padding: 1px 7px; }
     .own-hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; text-align: left; }
     .own-chip { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 7px;
       border-radius: 6px; background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; margin-left: 6px; vertical-align: middle; }
@@ -528,6 +543,49 @@
   </div>
 </div>
 
+<!-- ── MOVE TO CLOSED / SCRAP (admin only) ── -->
+<div id="modalScrap" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-icon" style="background:#FFF7ED; color:#C2410C;"><i class="fa-solid fa-recycle"></i></div>
+    <div class="modal-title">Move to Closed / Scrap?</div>
+    <div class="modal-text" id="scrapText" style="margin-bottom:14px"></div>
+    <div class="form-group" style="text-align:left">
+      <label class="form-label">Note</label>
+      <textarea id="scrapNote" class="form-control" rows="2" maxlength="500" placeholder="e.g. engine dead, to be sold as scrap"></textarea>
+    </div>
+    <div class="own-hint">Its status becomes <b>To be sold</b>. It leaves the site's list and every form, and can no longer be transferred. Enter the sale later in <b>Closed / Scrap</b>.</div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-sec" onclick="closeModals()">Cancel</button>
+      <button class="modal-btn modal-btn-dan" id="btnConfirmScrap" style="background:#C2410C" onclick="submitScrap()">Move to scrap</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SALE OF A SCRAPPED ASSET (admin only) ── -->
+<div id="modalSale" class="modal-overlay">
+  <div class="modal-card" style="max-width:480px">
+    <div class="modal-icon" style="background:#ECFDF5; color:var(--green);"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+    <div class="modal-title" id="saleTitle">Sale details</div>
+    <div class="modal-text" id="saleText" style="margin-bottom:12px"></div>
+    <div class="form-group"><label class="form-label">Sold on<span class="req">*</span></label><input type="date" id="saleDate" class="form-control"></div>
+    <div class="form-group"><label class="form-label">Money received (₹)<span class="req">*</span></label><input id="saleAmount" class="form-control" inputmode="decimal" placeholder="e.g. 85000"></div>
+    <div class="form-group"><label class="form-label">Sold to (name)<span class="req">*</span></label><input id="saleTo" class="form-control" maxlength="200" placeholder="Buyer's name"></div>
+    <div class="form-group">
+      <label class="form-label">Money received in<span class="req">*</span></label>
+      <div class="own-toggle">
+        <button type="button" class="own-opt" data-paid="Cash" onclick="setPaid('Cash')"><i class="fa-solid fa-money-bill-wave"></i> Cash</button>
+        <button type="button" class="own-opt" data-paid="Firm" onclick="setPaid('Firm')"><i class="fa-solid fa-building-columns"></i> Firm</button>
+      </div>
+    </div>
+    <div class="form-group" id="wrapSaleFirm" style="display:none"><label class="form-label">Firm name<span class="req">*</span></label><input id="saleFirm" class="form-control" maxlength="200" placeholder="Which firm received the money"></div>
+    <div class="form-group"><label class="form-label">Remarks</label><textarea id="saleRemarks" class="form-control" rows="2" maxlength="500"></textarea></div>
+    <div class="modal-actions">
+      <button class="modal-btn modal-btn-sec" onclick="closeModals()">Cancel</button>
+      <button class="modal-btn" id="btnSaveSale" style="background:var(--green); color:#fff" onclick="submitSale()">Save sale</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── SMART ADD ASSET MODAL ── -->
 <div id="modalAddAsset" class="modal-overlay">
   <div class="modal-card" style="max-width: 520px; padding: 24px;">
@@ -554,6 +612,7 @@
           <option value="EXCAVATOR">Excavator / Machine</option>
           <option value="CRAWLER/ COMP.">Crawler / Comp.</option>
           <option value="VAN & TANKERS">Van & Tankers</option>
+          <option value="TIP TRAILERS">Tip Trailers</option>
           <option value="MISC." id="addCatMisc">Misc.</option>
         </select>
       </div>
@@ -599,11 +658,11 @@
         <div style="display:flex; gap:10px;">
           <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
             <i class="fa-solid fa-camera" style="color:var(--accent2)"></i> Camera
-            <input type="file" id="addAssetCamera" accept="image/*" capture="environment" style="display:none;" onchange="handleFileSelection(event)">
+            <input type="file" id="addAssetCamera" accept="image/*" capture="environment" multiple data-ggmmax="5" style="display:none;" onchange="handleFileSelection(event)">
           </label>
           <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
             <i class="fa-solid fa-images" style="color:var(--green)"></i> Gallery
-            <input type="file" id="addAssetGallery" accept="image/*" multiple style="display:none;" onchange="handleFileSelection(event)">
+            <input type="file" id="addAssetGallery" accept="image/*" multiple data-ggmcam="off" style="display:none;" onchange="handleFileSelection(event)">
           </label>
         </div>
         <div id="filePreviewContainer" style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"></div>
@@ -632,7 +691,7 @@
       <label class="form-label">Asset Category<span class="req">*</span></label>
       <select id="transAssetCat" class="form-control" onchange="transCatChanged()">
         <option value="">-- Select Category --</option>
-        <option value="EXCAVATOR">Excavator</option><option value="TRACTORS">Tractors</option><option value="VAN & TANKERS">Van & Tankers</option><option value="JCB">JCB</option><option value="DUMPERS">Dumpers</option><option value="CRAWLER/ COMP.">Crawler / Comp.</option><option value="MISC.">Misc.</option>
+        <option value="EXCAVATOR">Excavator</option><option value="TRACTORS">Tractors</option><option value="VAN & TANKERS">Van & Tankers</option><option value="JCB">JCB</option><option value="DUMPERS">Dumpers</option><option value="CRAWLER/ COMP.">Crawler / Comp.</option><option value="TIP TRAILERS">Tip Trailers</option><option value="MISC.">Misc.</option>
       </select>
     </div>
 
@@ -656,11 +715,11 @@
       <div style="display:flex; gap:10px;">
         <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
           <i class="fa-solid fa-camera" style="color:var(--accent2)"></i> Camera
-          <input type="file" id="transCamera" accept="image/*" capture="environment" style="display:none;" onchange="handleTransFileSelection(event)">
+          <input type="file" id="transCamera" accept="image/*" capture="environment" multiple data-ggmmax="5" style="display:none;" onchange="handleTransFileSelection(event)">
         </label>
         <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
           <i class="fa-solid fa-images" style="color:var(--green)"></i> Gallery
-          <input type="file" id="transGallery" accept="image/*" multiple style="display:none;" onchange="handleTransFileSelection(event)">
+          <input type="file" id="transGallery" accept="image/*" multiple data-ggmcam="off" style="display:none;" onchange="handleTransFileSelection(event)">
         </label>
       </div>
       <div id="transFilePreviewContainer" style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"></div>
@@ -705,11 +764,11 @@
       <div style="display:flex; gap:10px;">
         <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
           <i class="fa-solid fa-camera" style="color:var(--accent2)"></i> Camera
-          <input type="file" id="recCamera" accept="image/*" capture="environment" style="display:none;" onchange="handleRecFileSelection(event)">
+          <input type="file" id="recCamera" accept="image/*" capture="environment" multiple data-ggmmax="5" style="display:none;" onchange="handleRecFileSelection(event)">
         </label>
         <label class="modal-btn modal-btn-sec" style="flex:1; margin:0; padding:10px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:1px solid #CBD5E1; background:#F8FAFC;">
           <i class="fa-solid fa-images" style="color:var(--green)"></i> Gallery
-          <input type="file" id="recGallery" accept="image/*" multiple style="display:none;" onchange="handleRecFileSelection(event)">
+          <input type="file" id="recGallery" accept="image/*" multiple data-ggmcam="off" style="display:none;" onchange="handleRecFileSelection(event)">
         </label>
       </div>
       <div id="recFilePreviewContainer" style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"></div>
@@ -753,6 +812,7 @@
     <a class="nav-item" onclick="showSection('locations')"><i class="fa-solid fa-map-location-dot"></i> Locations Matrix</a>
     <a class="nav-item" onclick="showSection('history')"><i class="fa-solid fa-clock-rotate-left"></i> History Logs</a>
     <a class="nav-item" onclick="showSection('analytics')"><i class="fa-solid fa-chart-pie"></i> Intelligence</a>
+    <a class="nav-item" onclick="showSection('scrap')"><i class="fa-solid fa-recycle"></i> Closed / Scrap <b class="scrap-n" id="navScrapN" hidden></b></a>
     <div class="sidebar-bottom">
       <div class="admin-card-inner"><div class="admin-avatar"><i class="fa-solid fa-user-shield"></i></div><div><div class="admin-name" id="loggedInName">Admin</div><div class="admin-role"><span class="pulse"></span> System Online</div></div></div>
       <button class="btn-logout" onclick="doLogout()" title="Logout"><i class="fa-solid fa-power-off"></i></button>
@@ -785,6 +845,7 @@
         <div class="tab" onclick="switchTab(this,'locations')">Locations Matrix</div>
         <div class="tab" onclick="switchTab(this,'history')">History Logs</div>
         <div class="tab" onclick="switchTab(this,'analytics')">Intelligence Analytics</div>
+        <div class="tab" onclick="switchTab(this,'scrap')">Closed / Scrap</div>
       </div>
 
       <div class="section active" id="sec-overview">
@@ -831,7 +892,7 @@
           <button class="filter-toggle" onclick="toggleFilters('fleetFilters')" aria-label="Show filters"><i class="fa-solid fa-sliders"></i><span>Filters</span><b class="ft-n"></b></button>
           <div class="filter-panel">
           <select class="filter-select" id="fleetFilterLoc" onchange="renderFleetTable()"><option value="">All Regions</option></select>
-          <select class="filter-select" id="fleetFilterCat" onchange="renderFleetTable()"><option value="">All Asset Classes</option><option>EXCAVATOR</option><option>TRACTORS</option><option>JCB</option><option>DUMPERS</option><option>VAN & TANKERS</option><option>CRAWLER/ COMP.</option><option>MISC.</option></select>
+          <select class="filter-select" id="fleetFilterCat" onchange="renderFleetTable()"><option value="">All Asset Classes</option><option>EXCAVATOR</option><option>TRACTORS</option><option>JCB</option><option>DUMPERS</option><option>VAN & TANKERS</option><option>CRAWLER/ COMP.</option><option>TIP TRAILERS</option><option>MISC.</option></select>
           <select class="filter-select" id="fleetFilterStatus" onchange="renderFleetTable()"><option value="">All Statuses</option><option value="AT_BASE">At Base</option><option value="IN_TRANSIT">In Transit</option></select>
           <select class="filter-select" id="fleetFilterOwner" onchange="renderFleetTable()"><option value="">Own + Contractor</option><option value="OWN">Own vehicles</option><option value="CONTRACTOR">Contractors</option></select>
           <button class="filter-btn" onclick="resetFleetFilters()"><i class="fa-solid fa-filter-circle-xmark"></i> Clear Filters</button>
@@ -864,9 +925,21 @@
         <div class="card" style="flex:1;"><div class="card-header"><span class="card-title">Movement Log Archive</span><span class="card-badge" style="background:#F1F5F9; color:var(--muted)" id="histCount">0 records encrypted</span></div><div class="card-scroll"><table class="data-table list-table"><thead><tr><th>Sent On</th><th>Asset Name</th><th>From</th><th>To</th><th>Received On</th><th>Driver</th><th>Photos</th></tr></thead><tbody id="historyBody"><tr><td colspan="7"><div class="loading-state"><div class="spinner"></div><p>Decrypting movement parameters…</p></div></td></tr></tbody></table></div></div>
       </div>
 
+      <div class="section" id="sec-scrap">
+        <div class="filter-row" id="scrapFilters">
+          <input class="filter-input" placeholder="Search asset, site, buyer or firm…" id="scrapSearch" oninput="renderScrap()" />
+          <div class="scrap-seg" id="scrapSeg"></div>
+        </div>
+        <div class="card" style="flex:1;">
+          <div class="card-header"><span class="card-title">Closed / Scrap</span><span class="card-badge" style="background:#FFF7ED; color:#C2410C" id="scrapCount">0 assets</span></div>
+          <div class="scrap-hint">Scrapped assets waiting to be sold, and sold ones. They are not in the site lists or the forms and cannot be transferred.</div>
+          <div class="card-scroll"><table class="data-table list-table"><thead><tr><th>Asset Name</th><th>Site</th><th>Moved to scrap</th><th>Sale</th><th style="text-align:right">Status & Action</th></tr></thead><tbody id="scrapBody"><tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-recycle"></i><p>Nothing in Closed / Scrap.</p></div></td></tr></tbody></table></div>
+        </div>
+      </div>
+
       <div class="section" id="sec-analytics">
         <div class="grid-3"><div class="card"><div class="card-header"><span class="card-title">Asset Deployment Metrics</span></div><div class="card-body" style="height:320px;"><canvas id="barChart"></canvas></div></div><div class="card"><div class="card-header"><span class="card-title">Deployment Proportions</span></div><div class="card-body" style="height:320px;"><canvas id="pieChart"></canvas></div></div><div class="card"><div class="card-header"><span class="card-title">System Density Class Breakdown</span></div><div class="card-body" style="min-height:320px;" id="catBreakdown"></div></div></div>
-        <div class="card"><div class="card-header"><span class="card-title">Regional Infrastructure Comparison Matrix</span></div><div class="card-scroll"><table class="data-table matrix-table" id="locMatrixTable"><thead><tr><th>Target Hub</th><th style="text-align:center">Excavator</th><th style="text-align:center">Tractors</th><th style="text-align:center">JCB</th><th style="text-align:center">Dumpers</th><th style="text-align:center">Van & Tankers</th><th style="text-align:center">Crawler</th><th style="text-align:center">Misc</th><th style="text-align:center; color:var(--accent)">In Transit</th><th style="text-align:center; color:var(--accent2)">Total Assets</th></tr></thead><tbody id="locMatrixBody"><tr><td colspan="10"><div class="loading-state"><p>Awaiting payload stream synchronization…</p></div></td></tr></tbody></table></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Regional Infrastructure Comparison Matrix</span></div><div class="card-scroll"><table class="data-table matrix-table" id="locMatrixTable"><thead><tr><th>Target Hub</th><th style="text-align:center">Excavator</th><th style="text-align:center">Tractors</th><th style="text-align:center">JCB</th><th style="text-align:center">Dumpers</th><th style="text-align:center">Van & Tankers</th><th style="text-align:center">Crawler</th><th style="text-align:center">Tip Trailers</th><th style="text-align:center">Misc</th><th style="text-align:center; color:var(--accent)">In Transit</th><th style="text-align:center; color:var(--accent2)">Total Assets</th></tr></thead><tbody id="locMatrixBody"><tr><td colspan="11"><div class="loading-state"><p>Awaiting payload stream synchronization…</p></div></td></tr></tbody></table></div></div>
       </div>
     </div>
   </div>
@@ -882,7 +955,7 @@ var transSelectedFiles = [];
 var recSelectedFiles = []; 
 
 function getCatIcon(cat) {
-  var icons = { 'EXCAVATOR': 'fa-snowplow', 'TRACTORS': 'fa-tractor', 'VAN & TANKERS': 'fa-truck-droplet', 'JCB': 'fa-truck-pickup', 'DUMPERS': 'fa-truck-fast', 'CRAWLER/ COMP.': 'fa-truck-monster', 'MISC.': 'fa-box' };
+  var icons = { 'EXCAVATOR': 'fa-snowplow', 'TRACTORS': 'fa-tractor', 'VAN & TANKERS': 'fa-truck-droplet', 'JCB': 'fa-truck-pickup', 'DUMPERS': 'fa-truck-fast', 'CRAWLER/ COMP.': 'fa-truck-monster', 'TIP TRAILERS': 'fa-trailer', 'MISC.': 'fa-box' };
   return icons[cat] || 'fa-truck';
 }
 
@@ -961,7 +1034,7 @@ window.onload = function() {
 };
 
 var APP = { assets: {}, history: [], vehicles: {}, lastSync: null };
-var CAT_COLORS = { 'EXCAVATOR': '#2563EB', 'TRACTORS': '#059669', 'JCB': '#D97706', 'DUMPERS': '#DC2626', 'VAN & TANKERS': '#7C3AED', 'CRAWLER/ COMP.': '#0891B2', 'MISC.': '#475569' };
+var CAT_COLORS = { 'EXCAVATOR': '#2563EB', 'TRACTORS': '#059669', 'JCB': '#D97706', 'DUMPERS': '#DC2626', 'VAN & TANKERS': '#7C3AED', 'CRAWLER/ COMP.': '#0891B2', 'TIP TRAILERS': '#BE185D', 'MISC.': '#475569' };
 var CHART_INSTANCES = {};
 
 function startClock() {
@@ -1053,6 +1126,7 @@ function makePieChart(base, transit) {
 function processData(data) {
   APP.assets = data.assets || {}; APP.history = data.history || []; APP.lastSync = new Date();
   APP.vehicles = data.vehicles || {};
+  APP.scrap = data.scrap || []; APP.boss = !!data.boss;
   
   var loggedIn = (localStorage.getItem("loggedInSite") || "").toUpperCase();
   var isBoss = (loggedIn === 'BOSS' || loggedIn === 'ADMIN' || loggedIn === 'MAIN');
@@ -1089,7 +1163,7 @@ function processData(data) {
 
   makeDonut(cats, cats, total); renderLedger(); renderLocationGrid(locs);
   var el = document.getElementById('lastSyncTime'); if (el) el.textContent = 'Sync at: ' + APP.lastSync.toLocaleTimeString('en-IN', { hour12: true });
-  populateLocationDropdowns(Object.keys(locs)); renderFleetTable(); renderHistoryTable(); if (currentSection === 'analytics') renderAnalytics(); renderLocationDetail(locs);
+  populateLocationDropdowns(Object.keys(locs)); renderFleetTable(); renderHistoryTable(); renderScrap(); if (currentSection === 'analytics') renderAnalytics(); renderLocationDetail(locs);
 }
 
 function populateLocationDropdowns(locs) {
@@ -1337,7 +1411,7 @@ function renderLocationGrid(locs) {
 function renderLocationDetail(locs) {
   var grid = document.getElementById('locationDetailGrid'); if (!grid) return; var locKeys = Object.keys(locs);
   if (!locKeys.length) { grid.innerHTML = '<div class="loading-state">Empty logs.</div>'; return; }
-  var html = ''; var CAT_KEYS = ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','MISC.'];
+  var html = ''; var CAT_KEYS = ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','TIP TRAILERS','MISC.'];
   locKeys.forEach(function(loc, idx) { var d = locs[loc]; var total = d.base + d.transit;
     html += '<div class="card fade-in" style="animation-delay:'+(idx*0.1)+'s"><div class="card-header"><span class="card-title"><i class="fa-solid fa-location-dot" style="color:var(--accent2)"></i> ' + loc + '</span><span class="card-badge" style="background:#F1F5F9; color:var(--muted)">' + total + ' total</span></div><div class="card-body" style="display:flex;flex-direction:column;gap:12px">';
     CAT_KEYS.forEach(function(cat) { var n = d.cats[cat] || 0; if (!n) return; var color = CAT_COLORS[cat] || '#64748B'; var iconClass = getCatIcon(cat);
@@ -1352,7 +1426,7 @@ function renderAnalytics() {
   var isBoss = (loggedIn === 'BOSS' || loggedIn === 'ADMIN' || loggedIn === 'MAIN');
   var allowedLocs = isBoss ? SYSTEM_LOCATIONS : (SYSTEM_LOCATIONS.includes(loggedIn) ? [loggedIn] : []);
   
-  var locs = {}; var cats = {}; var base = 0, transit = 0; var CAT_KEYS = ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','MISC.'];
+  var locs = {}; var cats = {}; var base = 0, transit = 0; var CAT_KEYS = ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','TIP TRAILERS','MISC.'];
   
   allowedLocs.forEach(function(l) { locs[l] = { base: 0, transit: 0, cats: {} }; });
   
@@ -1375,12 +1449,12 @@ function renderAnalytics() {
   var matBody = document.getElementById('locMatrixBody');
   if (matBody) { 
     var locKeys = Object.keys(locs); 
-    if (!locKeys.length) { matBody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">Matrix payloads missing</td></tr>'; return; } 
+    if (!locKeys.length) { matBody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:20px">Matrix payloads missing</td></tr>'; return; } 
     var html = ''; 
     locKeys.forEach(function(loc, idx) { 
       var d = locs[loc]; var total = d.base + d.transit; 
       html += '<tr class="fade-in" style="animation-delay:'+(idx*0.05)+'s"><td style="font-weight:600;"><i class="fa-solid fa-location-dot" style="color:var(--accent2); margin-right:6px"></i>' + loc + '</td>'; 
-      ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','MISC.'].forEach(function(cat) { var n = d.cats[cat.toUpperCase()] || 0; html += '<td class="mono" style="text-align:center;color:' + (n ? 'var(--text)' : 'var(--muted)') + '">' + (n || '—') + '</td>'; }); 
+      ['EXCAVATOR','TRACTORS','JCB','DUMPERS','VAN & TANKERS','CRAWLER/ COMP.','TIP TRAILERS','MISC.'].forEach(function(cat) { var n = d.cats[cat.toUpperCase()] || 0; html += '<td class="mono" style="text-align:center;color:' + (n ? 'var(--text)' : 'var(--muted)') + '">' + (n || '—') + '</td>'; }); 
       html += '<td class="mono" style="text-align:center;color:var(--accent);font-weight:600">' + (d.transit || '—') + '</td><td class="mono" style="text-align:center;font-weight:700;color:var(--accent2)">' + total + '</td></tr>'; 
     }); 
     matBody.innerHTML = html; 
@@ -1413,7 +1487,7 @@ function addCatChanged() {
   if (cat === 'CRAWLER/ COMP.' || cat === 'EXCAVATOR') { 
       wrapChasis.style.display = 'none';
       wrapEngine.style.display = 'none';
-  } else if (cat === 'JCB') {
+  } else if (cat === 'JCB' || cat === 'TIP TRAILERS') {
       wrapEngine.style.display = 'none';
       wrapMotor.style.display = 'none';
   } else if (cat === 'MISC.') {
@@ -1759,6 +1833,113 @@ function submitReceive() {
   });
 }
 
+/* ---------------- Closed / Scrap (22 Nov 2026) ---------------- */
+var SCRAP_TAB = 'TO BE SOLD', SCRAP_NAME = '', SALE_PAID = '';
+function scrapIsBoss() { var l = (localStorage.getItem('loggedInSite') || '').toUpperCase(); return APP.boss || l === 'BOSS' || l === 'ADMIN' || l === 'MAIN'; }
+function inr(n) { var v = Number(n); return isNaN(v) ? '' : '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function dmy(ms) { if (!ms) return ''; return new Date(ms).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function setScrapTab(t) { SCRAP_TAB = t; renderScrap(); }
+function renderScrap() {
+  var body = document.getElementById('scrapBody'); if (!body) return;
+  var list = APP.scrap || [], boss = scrapIsBoss();
+  var nSell = list.filter(function (x) { return x.status !== 'SOLD'; }).length, nSold = list.length - nSell;
+  var nav = document.getElementById('navScrapN'); if (nav) { nav.textContent = nSell; nav.hidden = !nSell; }
+  document.getElementById('scrapSeg').innerHTML =
+    '<button class="' + (SCRAP_TAB === 'TO BE SOLD' ? 'on' : '') + '" onclick="setScrapTab(\'TO BE SOLD\')">To be sold<b>' + nSell + '</b></button>' +
+    '<button class="' + (SCRAP_TAB === 'SOLD' ? 'on' : '') + '" onclick="setScrapTab(\'SOLD\')">Sold<b>' + nSold + '</b></button>';
+  var q = ((document.getElementById('scrapSearch') || {}).value || '').toLowerCase().trim();
+  var rows = list.filter(function (x) {
+    if ((x.status === 'SOLD' ? 'SOLD' : 'TO BE SOLD') !== SCRAP_TAB) return false;
+    return !q || [x.name, x.site, x.cat, x.soldTo, x.firm, x.note].join(' ').toLowerCase().indexOf(q) > -1;
+  });
+  var total = rows.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+  document.getElementById('scrapCount').textContent = rows.length + ' asset' + (rows.length === 1 ? '' : 's') + (SCRAP_TAB === 'SOLD' && boss && total ? ' · ' + inr(total) : '');
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-recycle"></i><p>' + (SCRAP_TAB === 'SOLD' ? 'Nothing sold yet.' : 'Nothing waiting to be sold.') + '</p></div></td></tr>'; return; }
+  body.innerHTML = rows.map(function (x) {
+    var enc = encodeURIComponent(x.name), sold = x.status === 'SOLD';
+    var badge = sold ? '<span class="badge sold"><i class="fa-solid fa-circle-check"></i> Sold</span>' : '<span class="badge sell"><i class="fa-solid fa-tag"></i> To be sold</span>';
+    var act = '';
+    if (boss) {
+      act += '<button class="btn-sale-mini" onclick="openSaleModal(\'' + enc + '\')"><i class="fa-solid fa-indian-rupee-sign"></i> ' + (sold ? 'Edit sale' : 'Enter sale') + '</button>';
+      if (!sold) act += '<button class="btn-scrap-mini" onclick="restoreScrap(\'' + enc + '\', this)" title="Moved by mistake: back to its site"><i class="fa-solid fa-rotate-left"></i> Put back</button>';
+    }
+    var sale = sold ? (boss ? '<div class="scrap-sale"><b>' + escH(inr(x.amount)) + '</b> · ' + escH(x.soldTo) + '<div class="scrap-sub">' + escH(dmy(x.soldOn)) + ' · ' + escH(x.paidIn === 'Firm' ? 'Firm: ' + x.firm : 'Cash') + (x.remarks ? ' · ' + escH(x.remarks) : '') + '</div></div>' : '<span class="scrap-sub">Sold</span>') : '<span class="scrap-sub">—</span>';
+    return '<tr class="fade-in"><td><span class="hide-desktop">Asset Name</span><span style="font-weight:600;display:flex;align-items:center;gap:8px"><i class="fa ' + getCatIcon(x.cat) + '" style="color:' + (CAT_COLORS[x.cat] || '#64748B') + '"></i>' + escH(x.name) + (/contractor/i.test(x.owner) ? '<span class="own-chip">Contractor</span>' : '') + '</span></td>' +
+      '<td><span class="hide-desktop">Site</span>' + escH(x.site) + '</td>' +
+      '<td><span class="hide-desktop">Moved to scrap</span><div>' + escH(dmy(x.at)) + '<div class="scrap-sub">by ' + escH(x.by) + (x.note ? ' · ' + escH(x.note) : '') + '</div></div></td>' +
+      '<td><span class="hide-desktop">Sale</span>' + sale + '</td>' +
+      '<td style="text-align:right"><span class="hide-desktop">Status</span><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap">' + badge + act + '</div></td></tr>';
+  }).join('');
+}
+function openScrapModal(encodedName) {
+  SCRAP_NAME = decodeURIComponent(encodedName);
+  var a = APP.assets[SCRAP_NAME] || {};
+  document.getElementById('scrapText').innerHTML = '<b>' + escH(SCRAP_NAME) + '</b><br>' + (a.owner === 'CONTRACTOR' ? 'Contractor' : 'Own vehicle') + ' · ' + escH(a.cat || '') + ' · ' + escH(a.location || '');
+  document.getElementById('scrapNote').value = '';
+  closeDetail();
+  document.getElementById('modalScrap').classList.add('open');
+}
+function submitScrap() {
+  var btn = document.getElementById('btnConfirmScrap');
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Moving...'; btn.disabled = true;
+  google.script.run.withSuccessHandler(function (res) {
+    btn.innerHTML = 'Move to scrap'; btn.disabled = false;
+    if (res && res.success) { toast('Moved to Closed / Scrap', res.message, 'success'); closeModals(); SCRAP_TAB = 'TO BE SOLD'; fetchData(false); }
+    else toast('Not moved', (res && res.message) || 'Something went wrong.', 'error');
+  }).withFailureHandler(function () { btn.innerHTML = 'Move to scrap'; btn.disabled = false; toast('Error', 'Connection failed', 'error'); })
+    .moveToScrap(assetsToken(), SCRAP_NAME, document.getElementById('scrapNote').value.trim());
+}
+function setPaid(v) {
+  SALE_PAID = v || '';
+  document.querySelectorAll('[data-paid]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-paid') === SALE_PAID); });
+  document.getElementById('wrapSaleFirm').style.display = SALE_PAID === 'Firm' ? 'block' : 'none';
+}
+function isoDate(d) { var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function openSaleModal(encodedName) {
+  SCRAP_NAME = decodeURIComponent(encodedName);
+  var x = (APP.scrap || []).filter(function (r) { return r.name === SCRAP_NAME; })[0] || {}, sold = x.status === 'SOLD';
+  document.getElementById('saleTitle').textContent = sold ? 'Correct the sale' : 'Sale details';
+  document.getElementById('saleText').innerHTML = '<b>' + escH(SCRAP_NAME) + '</b><br>' + escH(x.cat || '') + ' · ' + escH(x.site || '');
+  document.getElementById('saleDate').value = isoDate(x.soldOn ? new Date(x.soldOn) : new Date());
+  document.getElementById('saleDate').max = isoDate(new Date());
+  document.getElementById('saleAmount').value = sold ? x.amount : '';
+  document.getElementById('saleTo').value = x.soldTo || '';
+  document.getElementById('saleFirm').value = x.firm || '';
+  document.getElementById('saleRemarks').value = x.remarks || '';
+  setPaid(sold ? x.paidIn : '');
+  document.getElementById('modalSale').classList.add('open');
+}
+function submitSale() {
+  var d = { soldOn: document.getElementById('saleDate').value, amount: document.getElementById('saleAmount').value.trim(), soldTo: document.getElementById('saleTo').value.trim(),
+            paidIn: SALE_PAID, firm: document.getElementById('saleFirm').value.trim(), remarks: document.getElementById('saleRemarks').value.trim() };
+  if (!d.soldOn) return toast('Date needed', 'Pick the date it was sold.', 'error');
+  if (!(Number(String(d.amount).replace(/[,\s₹]/g, '')) > 0)) return toast('Money needed', 'Enter the money received.', 'error');
+  if (!d.soldTo) return toast('Buyer needed', 'Enter who it was sold to.', 'error');
+  if (!d.paidIn) return toast('Cash or Firm?', 'Pick how the money was received.', 'error');
+  if (d.paidIn === 'Firm' && !d.firm) return toast('Firm name needed', 'Enter the firm name the money came to.', 'error');
+  var btn = document.getElementById('btnSaveSale');
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...'; btn.disabled = true;
+  google.script.run.withSuccessHandler(function (res) {
+    btn.innerHTML = 'Save sale'; btn.disabled = false;
+    if (res && res.success) { toast('Saved', res.message, 'success'); closeModals(); SCRAP_TAB = 'SOLD'; fetchData(false); }
+    else toast('Not saved', (res && res.message) || 'Something went wrong.', 'error');
+  }).withFailureHandler(function () { btn.innerHTML = 'Save sale'; btn.disabled = false; toast('Error', 'Connection failed', 'error'); })
+    .saveScrapSale(assetsToken(), SCRAP_NAME, d);
+}
+function restoreScrap(encodedName, btn) {
+  var name = decodeURIComponent(encodedName);
+  if (btn.dataset.sure !== '1') {
+    btn.dataset.sure = '1'; btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Tap again to put back';
+    setTimeout(function () { if (btn.isConnected && !btn.disabled) { btn.dataset.sure = ''; btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Put back'; } }, 4000);
+    return;
+  }
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  google.script.run.withSuccessHandler(function (res) {
+    if (res && res.success) { toast('Put back', res.message, 'success'); fetchData(false); }
+    else { toast('Not put back', (res && res.message) || 'Something went wrong.', 'error'); btn.disabled = false; btn.dataset.sure = ''; btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Put back'; }
+  }).withFailureHandler(function () { btn.disabled = false; toast('Error', 'Connection failed', 'error'); }).restoreFromScrap(assetsToken(), name);
+}
+
 var removeAssetName = '';
 function openRemoveAssetModal(encodedName) {
   removeAssetName = decodeURIComponent(encodedName);
@@ -1826,7 +2007,10 @@ function showAssetDetail(encodedName) {
       actionHtml += '<button onclick="openTransferModal(\'' + encodedName + '\', \'' + a.cat + '\', \'' + a.location + '\')" style="margin-top:16px; width:100%; padding:14px; background:var(--accent2); color:#fff; border:none; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:transform 0.2s;" onmousedown="this.style.transform=\'scale(0.96)\'" onmouseup="this.style.transform=\'scale(1)\'"><i class="fa-solid fa-paper-plane"></i> Dispatch / Transfer Asset</button>';
     }
   }
-  // admin / boss only: take a vehicle off the list (only while it is at base)
+  // admin / boss only: scrap it (to be sold) or take it off the list (only while it is at base)
+  if (isBoss && a.status === 'AT_BASE') {
+    actionHtml += '<button onclick="openScrapModal(\'' + encodedName + '\')" style="margin-top:10px; width:100%; padding:12px; background:#FFF7ED; color:#C2410C; border:1.5px solid #FED7AA; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;"><i class="fa-solid fa-recycle"></i> Move to Closed / Scrap</button>';
+  }
   if (isBoss && a.status === 'AT_BASE') {
     actionHtml += '<button onclick="openRemoveAssetModal(\'' + encodedName + '\')" style="margin-top:10px; width:100%; padding:12px; background:#fff; color:var(--red); border:1.5px solid #FCA5A5; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;"><i class="fa-solid fa-trash-can"></i> Remove asset</button>';
   }

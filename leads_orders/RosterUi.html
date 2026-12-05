@@ -1,0 +1,518 @@
+<style>
+/* ---- Production roster (23 Nov 2026): the "Confirm at station" step as a table ---- */
+.ros{flex:1;min-height:0;display:flex;flex-direction:column;padding:4px 14px 14px;gap:8px}
+.ros-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ros-cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:750}
+.ros-q{max-width:260px;padding:7px 11px}
+/* one screen wide: the table shrinks to the window (text wraps, narrow boxes); it scrolls sideways only on phones */
+.ros-wrap{flex:1;min-height:0;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow)}
+.ros-t{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;line-height:1.3}
+.ros-t th{position:sticky;top:0;z-index:2;background:var(--surface);text-align:left;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);font-weight:750;padding:0;border-bottom:1px solid var(--line);vertical-align:bottom}
+.ros-t th .h{display:flex;align-items:flex-end;gap:3px;width:100%;padding:8px 6px;text-align:left;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;line-height:1.2}
+.ros-t th .h:hover{background:var(--line-soft)}
+.ros-t th.on{background:var(--amber-wash);color:var(--ink)}
+.ros-t th .car{font-size:9px;opacity:.7;flex:none}
+.ros-t th.fill{background:var(--info-wash)}
+.ros-t th.fill.on{background:var(--amber-wash)}
+.ros-t th i{color:var(--bad);font-style:normal}
+.ros-t td{padding:5px 6px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.ros-t td.nw{white-space:nowrap;overflow-wrap:normal}
+.ros-t tr:hover td{background:var(--amber-wash)}
+.ros-t tr.dirty td{background:var(--warn-tile)}
+.ros-t td.n{color:var(--ink-faint);font-variant-numeric:tabular-nums;width:1%}
+.ros-t td.fill{background:rgba(94,127,166,.05)}
+.ros-t .oid{font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;font-size:11.5px}
+.ros-t .party{font-weight:650}
+.ros-t .ri{width:100%;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:5px 6px;font-size:12px;outline:none}
+.ros-t input[type=date].ri{width:118px;padding:4px}
+.ros-t .ri:focus{border-color:var(--amber-deep);box-shadow:0 0 0 3px var(--amber-wash)}
+.ros-t .ri.miss{border-color:var(--bad)}
+.ros-t td.txt{min-width:90px}
+.ros-t .acts{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.ros-t .acts .btn{padding:5px 9px;font-size:11.5px}
+.ros-t .lock{font-size:11px;color:var(--ink-faint)}
+.ros-t .due{white-space:nowrap;font-size:10.5px}
+.rpop{position:fixed;z-index:60;width:290px;background:var(--surface2);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lift);padding:6px 0;font-size:13px}
+.rpop .so{display:block;width:100%;text-align:left;padding:8px 14px}
+.rpop .so:hover,.rpop .so.on{background:var(--line-soft)}
+.rpop hr{border:0;border-top:1px solid var(--line-soft);margin:6px 0}
+.rpop .row{display:flex;align-items:center;gap:6px;padding:4px 14px;font-size:12px}
+.rpop .row .lnk{text-decoration:underline;color:var(--info)}
+.rpop .row .r{margin-left:auto;color:var(--ink-faint)}
+.rpop .s{padding:6px 12px}
+.rpop .s .inp{padding:7px 10px;border-radius:9px}
+.rpop .vals{max-height:230px;overflow:auto;padding:2px 8px}
+.rpop .vals label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px;cursor:pointer}
+.rpop .vals label:hover{background:var(--line-soft)}
+.rpop .vals input{accent-color:var(--charcoal);width:15px;height:15px}
+.rpop .vals .c{margin-left:auto;color:var(--ink-faint);font-size:11px;font-variant-numeric:tabular-nums}
+.rpop .ft{display:flex;justify-content:flex-end;gap:8px;padding:8px 12px 4px;border-top:1px solid var(--line-soft);margin-top:6px}
+.ros-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ros-subs button{padding:7px 12px}
+.ros-g{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;font-size:12px;color:var(--ink-soft)}
+.ros-g .inp{padding:6px 9px;font-size:12.5px;width:auto;max-width:190px}
+.ros-g input[type=date].inp{width:132px}
+.ros-g .gl{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:750;color:var(--ink-faint)}
+.ros-g .on{border-color:var(--amber-deep);background:var(--amber-wash)}
+.ros-t .who{font-size:11px;color:var(--ink-faint)}
+.ros-t .due.none{background:var(--line-soft);color:var(--ink-faint)}
+@media(max-width:860px){
+  .ros{padding:4px 12px 12px;overflow:auto}
+  .ros-q{max-width:none;flex:1}.ros-g{margin-left:0;width:100%}
+  .ros-subs{max-width:100%;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}.ros-subs::-webkit-scrollbar{display:none}.ros-subs button{flex:none}
+  .ros-g select.inp{flex:1 1 140px;max-width:none}
+  .ros-g input[type=date].inp{flex:1 1 120px;width:auto;min-width:0}
+  /* each order = a card: label on the left, value / box on the right */
+  .ros-wrap{flex:none;overflow:visible;background:none;border:0;box-shadow:none}
+  .ros-t,.ros-t tbody,.ros-t tr,.ros-t td{display:block;width:100%}
+  .ros-t thead{display:none}
+  .ros-t tr{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow);padding:8px 12px 10px;margin-bottom:10px;position:relative}
+  .ros-t tr:hover td,.ros-t tr.dirty td{background:none}
+  .ros-t tr.dirty{background:var(--warn-tile)}
+  .ros-t td{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:13px;white-space:normal}
+  .ros-t td::before{content:attr(data-l);flex:0 0 38%;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);font-weight:700}
+  .ros-t td.fill{background:none}
+  .ros-t td.n{position:absolute;top:10px;right:12px;width:auto;border:0;padding:0;font-size:11px}
+  .ros-t td.n::before,.ros-t td.ract::before{content:none}
+  .ros-t td.cid{padding-top:2px}
+  .ros-t td.emp{display:none}
+  .ros-t td.ract{border-bottom:0;padding-top:10px}
+  .ros-t .acts{flex-direction:row;justify-content:flex-end;width:100%}
+  .ros-t .acts .btn{padding:9px 16px;font-size:13px;min-height:40px}
+  .ros-t .ri,.ros-t input[type=date].ri{flex:1;width:auto;min-width:0;padding:9px 10px;font-size:16px}
+  .ros-t td>:not(.ri){min-width:0}
+  .ros-t tr td[colspan]{display:block}
+  .ros-t tr td[colspan]::before{content:none}
+}
+</style>
+<script>
+/* ============================================================
+   Production roster (23 Nov 2026), in three sub-tabs:
+   1. Fresh orders: every order at "Confirm at station" in one table. The tile details are columns; the
+      step's own fields are filled in the row. "Done" answers the step the same way the board's "Move to
+      next step" does (submitStep), so the order moves on in the board too. "Save" keeps what was typed
+      without moving it (saveStepDraft).
+   2. Orders to be fulfilled: "Confirm at station" done, production not ready yet — sorted by Ready by.
+      "Ready ✓" marks the production done (markProductionReady, Roster.js).
+   3. Completed orders: production marked ready ("Undo" puts one back).
+   On top: one filter for all three — mine, material, date range.
+   ============================================================ */
+var ROS_FID = 'O2D', ROS_K = 'STATION';
+var ROS_FROM = new Date('2026-11-01T00:00:00+05:30').getTime();   // orders accepted at the station before this are not in "to be fulfilled"
+var ROS_SUBS = [['fresh', 'Fresh orders'], ['ful', 'Orders to be fulfilled'], ['done', 'Completed orders']];
+var ROS_DATE = { fresh: 'Received', ful: 'Ready by', done: 'Made ready' };
+S.ros = { sub: (function () { try { var v = localStorage.getItem('lo_ros_sub'); return /^(fresh|ful|done)$/.test(v) ? v : 'fresh'; } catch (e) { return 'fresh'; } })(),
+  f: { fresh: {}, ful: {}, done: {} }, sort: {}, q: '', g: { mine: '', mat: '', from: '', to: '' }, ed: {}, busy: {} };
+
+function rosStep() { return S.flows[ROS_FID] ? stepOf(ROS_FID, ROS_K) : null; }
+/** Admin, plus the people ticked in Settings → Steps & people → "Who answers" for this step (lead owners if "Lead owner" is ticked). */
+function canSeeRoster() {
+  var st = rosStep();
+  if (!st || !S.me) return false;
+  return S.me.role === 'admin' || myStep(st);
+}
+/** Admin / ticked people see every order; someone who answers only as the lead owner sees their own. */
+function rosShows(l) {
+  if (S.me.role === 'admin') return true;
+  var st = rosStep(), un = S.me.username.toLowerCase();
+  if ((st.cfg.doers || []).some(function (d) { return String(d).toLowerCase() === un; })) return true;
+  return !!st.cfg.ownerActs && isOwner(l);
+}
+/** The status that moves the order on ("Yes"). */
+function rosDoneStatus(st) {
+  var last = isLastMain(ROS_FID, ROS_K) && !st.cfg.side, hit = '';
+  st.opts.forEach(function (o) { if (!hit && ruleOf(st.cfg.rules || {}, ROS_K, o, last) === 'next') hit = o; });
+  return hit || st.opts[0] || 'Yes';
+}
+function rosFields(st) { return st.fields.filter(function (f) { return !f.arr; }); }
+/** The "Ready by" field: the step's required date field (Prev. Dt.). */
+function rosRbKey(st) {
+  var hit = '';
+  (st.cfg.required || []).forEach(function (ref) {
+    if (hit || ref.indexOf(ROS_K + ':') !== 0) return;
+    var k = ref.slice(ROS_K.length + 1), fl = st.fields.filter(function (z) { return z.k === k; })[0];
+    if (fl && fl.t === 'date') hit = k;
+  });
+  return hit || 'Prev. Dt.';
+}
+/** A station field: from the order, else from the copy kept when it was marked ready (old closed orders carry no step data). */
+function rosSF(l, k) { var v = pick(((l.s || {})[ROS_K] || {}).f, k); if (v === '' || v == null) v = pick((l.rdy || {}).f, k); return v; }
+function rosMs(v) { return typeof v === 'number' ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dayMs(v) : (numOf(v) || 0); }
+function rosMine(l) { return String(pick(l.b, FL(ROS_FID).source) || '').trim(); }
+function rosMat(l) { return String(pick(l.b, FL(ROS_FID).material) || '').trim(); }
+function rosEd(id) { return S.ros.ed[id] || (S.ros.ed[id] = { fields: {}, note: '' }); }
+/** Value in the row's box: what was typed, else what is saved. */
+function rosFv(l, fk) { var e = S.ros.ed[l.id]; return e && fk in e.fields ? e.fields[fk] : ((l.s[ROS_K] || {}).f || {})[fk]; }
+function rosStr(fl, v) { return fl && fl.t === 'date' && typeof v === 'number' ? isoDay(v) : (v == null ? '' : String(v)); }
+/** Fields typed in the row that differ from the saved ones. */
+function rosChanged(st, l) {
+  var e = S.ros.ed[l.id], out = {};
+  if (!e) return out;
+  Object.keys(e.fields).forEach(function (fk) {
+    var fl = st.fields.filter(function (z) { return z.k === fk; })[0], old = ((l.s[ROS_K] || {}).f || {})[fk];
+    if (String(e.fields[fk]) !== rosStr(fl, old)) out[fk] = e.fields[fk];
+  });
+  return out;
+}
+function rosDirty(st, l) { var e = S.ros.ed[l.id]; return !!e && (Object.keys(rosChanged(st, l)).length > 0 || !!String(e.note || '').trim()); }
+
+/* ---- which orders are in which sub-tab */
+function rosIn(sub, l) {
+  if (sub === 'fresh') return tileKeys(l).indexOf(ROS_K) > -1;
+  if (sub === 'ful') return !l.closed && !l.rdy && tileKeys(l).indexOf(ROS_K) < 0 && ((l.s || {})[ROS_K] || {}).a >= ROS_FROM;
+  return !!l.rdy;
+}
+function rosBase(sub) { return leadsOf(ROS_FID).filter(function (l) { return rosIn(sub, l) && rosShows(l); }); }
+/** The date the date-range filter looks at in each sub-tab. */
+function rosDateOf(sub, l, st) {
+  if (sub === 'fresh') return Number(pick(l.b, 'Timestamp')) || 0;
+  if (sub === 'ful') return rosMs(rosSF(l, rosRbKey(st)));
+  return (l.rdy || {}).t || 0;
+}
+function rosGlobal(sub, l, st) {
+  var g = S.ros.g;
+  if (g.mine && rosMine(l).toUpperCase() !== g.mine.toUpperCase()) return false;
+  if (g.mat && rosMat(l).toUpperCase() !== g.mat.toUpperCase()) return false;
+  if (g.from || g.to) {
+    var t = rosDateOf(sub, l, st);
+    if (!t) return false;
+    if (g.from && t < dayMs(g.from)) return false;
+    if (g.to && t >= dayMs(g.to) + 864e5) return false;
+  }
+  return true;
+}
+/** Days from today (India) to a day: 0 today, 1 tomorrow, -2 two days late. */
+function rosDays(ms, from) { var a = dayMs(isoDay(ms)), b = dayMs(isoDay(from || Date.now())); return Math.round((a - b) / 864e5); }
+function rosRbChip(l, st) {
+  var v = rosMs(rosSF(l, rosRbKey(st)));
+  if (!v) return '<span class="due none">No date</span>';
+  var d = rosDays(v), cls = d < 0 ? 'over' : d <= 1 ? 'warn' : 'ok';
+  return '<b>' + esc(fDate(v)) + '</b> <span class="due ' + cls + '">' + (d < 0 ? -d + ' d late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : 'in ' + d + ' d') + '</span>';
+}
+function rosNowAt(l) { return l.closed ? (l.closed.o === 'won' ? 'Closed – won' : 'Closed – lost') : l.cur ? lab(ROS_FID, l.cur) : '—'; }
+
+/* ---- columns */
+function rosCommon(st, withRec) {
+  var fid = ROS_FID, cols = [];
+  cols.push({ k: 'id', l: 'Order', txt: function (l) { return l.id; }, num: function (l) { var m = /(\d+)/.exec(l.id); return m ? Number(m[1]) : 0; } });
+  if (withRec) cols.push({ k: 'rec', l: 'Received', txt: function (l) { return fDate(pick(l.b, 'Timestamp')); }, num: function (l) { return Number(pick(l.b, 'Timestamp')) || 0; } });
+  cols.push({ k: 'party', l: FL(fid).titles.length ? nice(FL(fid).titles[0]) : 'Party', txt: function (l) { return titleOf(l, fid); } });
+  var seen = { 'base:order no': 1, 'base:timestamp': 1 };   // already fixed columns
+  seen['base:' + String(FL(fid).owner).toLowerCase()] = 1;
+  FL(fid).titles.forEach(function (t) { seen['base:' + String(t).toLowerCase()] = 1; });
+  (st.cfg.card || []).forEach(function (ref) {
+    if (ref.indexOf(ROS_K + ':') === 0 || seen[ref.toLowerCase()]) return;
+    seen[ref.toLowerCase()] = 1;
+    var fl = refField(fid, ref);
+    cols.push({ k: 'r:' + ref, l: refLabel(fid, ref), txt: function (l) { return fVal(fl, refVal(l, ref)); },
+      num: fl && (fl.t === 'date' || fl.t === 'number' || fl.t === 'datetime') ? function (l) { var v = refVal(l, ref); return typeof v === 'number' ? v : numOf(v); } : null });
+  });
+  cols.push({ k: 'own', l: 'Sales person', txt: function (l) { return l.owner || ''; } });
+  return cols;
+}
+function rosCols(st, sub) {
+  sub = sub || S.ros.sub;
+  var fid = ROS_FID, cols = rosCommon(st, sub !== 'done'), rbk = rosRbKey(st);
+  if (sub === 'fresh') {
+    cols.push({ k: 'due', l: 'Deadline', txt: function (l) { return { over: 'Overdue', warn: 'Due soon', ok: 'On time', none: 'No deadline' }[dueOf(fid, l, ROS_K)]; },
+      num: function (l) { return ((l.s[ROS_K] || {}).p) || 9e15; }, cell: function (l) { return '<span class="due ' + dueOf(fid, l, ROS_K) + '">' + esc(dueText(fid, l, ROS_K)) + '</span>'; } });
+    var req = st.cfg.required || [];
+    rosFields(st).forEach(function (fl) {
+      cols.push({ k: 'f:' + fl.k, l: nice(fl.k), fill: 1, fl: fl, req: req.indexOf(ROS_K + ':' + fl.k) > -1,
+        txt: function (l) { var v = rosFv(l, fl.k); return fl.t === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? fDate(dayMs(v)) : fVal(fl, v); },
+        num: fl.t === 'date' || fl.t === 'number' ? function (l) { var v = rosFv(l, fl.k); return typeof v === 'number' ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dayMs(v) : numOf(v); } : null });
+    });
+    return cols;
+  }
+  var rbl = st.fields.filter(function (z) { return z.k === rbk; })[0];
+  cols.push({ k: 'rb', l: nice(rbk), txt: function (l) { return fVal(rbl || { t: 'date' }, rosSF(l, rbk)); }, num: function (l) { return rosMs(rosSF(l, rbk)) || 9e15; },
+    cell: sub === 'ful' ? function (l) { return rosRbChip(l, st); } : null });
+  if (sub === 'ful') {
+    rosFields(st).forEach(function (fl) {
+      if (fl.k === rbk) return;
+      cols.push({ k: 's:' + fl.k, l: nice(fl.k), txt: function (l) { return fVal(fl, rosSF(l, fl.k)); }, num: fl.t === 'date' || fl.t === 'number' ? function (l) { return rosMs(rosSF(l, fl.k)); } : null });
+    });
+    cols.push({ k: 'acc', l: 'Accepted', txt: function (l) { return fDate(((l.s || {})[ROS_K] || {}).a); }, num: function (l) { return ((l.s || {})[ROS_K] || {}).a || 0; } });
+  } else {
+    cols.push({ k: 'made', l: 'Made ready', txt: function (l) { return fDate((l.rdy || {}).t); }, num: function (l) { return (l.rdy || {}).t || 0; },
+      cell: function (l) { return esc(fDT((l.rdy || {}).t)) + '<div class="who">' + esc((l.rdy || {}).n || '') + '</div>'; } });
+    cols.push({ k: 'ot', l: 'On time?', txt: function (l) { var v = rosMs(rosSF(l, rbk)); if (!v) return 'No date'; var d = rosDays((l.rdy || {}).t, v); return d <= 0 ? 'On time' : d + ' d late'; },
+      cell: function (l) { var v = rosMs(rosSF(l, rbk)); if (!v) return '<span class="due none">No date</span>'; var d = rosDays((l.rdy || {}).t, v); return '<span class="due ' + (d <= 0 ? 'ok' : 'over') + '">' + (d <= 0 ? 'On time' : d + ' d late') + '</span>'; } });
+  }
+  cols.push({ k: 'now', l: 'Now at', txt: rosNowAt });
+  return cols;
+}
+function rosRows(st, cols, skip, sub) {
+  sub = sub || S.ros.sub;
+  var q = S.ros.q.toLowerCase().trim(), f = S.ros.f[sub] || {};
+  return rosBase(sub).filter(function (l) {
+    if (!rosGlobal(sub, l, st)) return false;
+    for (var i = 0; i < cols.length; i++) {
+      var c = cols[i], sel = f[c.k];
+      if (!sel || c.k === skip) continue;
+      if (sel.indexOf(String(c.txt(l) || '').trim()) < 0) return false;
+    }
+    if (q && cols.map(function (c) { return c.txt(l); }).join(' ').toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+function rosSort(cols, rows) {
+  var sub = S.ros.sub, s = S.ros.sort[sub], c = s && cols.filter(function (x) { return x.k === s.k; })[0], dir = 1;
+  if (c) dir = s.dir;
+  else { c = cols.filter(function (x) { return x.k === { fresh: 'due', ful: 'rb', done: 'made' }[sub]; })[0]; dir = sub === 'done' ? -1 : 1; }
+  return rows.sort(function (a, b) {
+    var r = c.num ? c.num(a) - c.num(b) : String(c.txt(a)).localeCompare(String(c.txt(b)), undefined, { numeric: true, sensitivity: 'base' });
+    return (r || a.id.localeCompare(b.id, undefined, { numeric: true })) * dir;
+  });
+}
+function rosInput(l, fl) {
+  var v = rosFv(l, fl.k), s = rosStr(fl, v), at = ' class="ri" data-rid="' + esc(l.id) + '" data-rf="' + esc(fl.k) + '"';
+  if (fl.ro) return esc(fVal(fl, v) || '—');
+  if (fl.t === 'select' && fl.o) {
+    var opts = fl.o.slice(); if (s !== '' && opts.indexOf(s) < 0) opts.unshift(s);
+    return '<select' + at + '><option value="">—</option>' + opts.map(function (o) { return '<option' + (s === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  }
+  if (fl.t === 'date') return '<input type="date"' + at + ' value="' + esc(s) + '">';
+  return '<input' + at + (fl.t === 'number' ? ' inputmode="decimal"' : '') + ' value="' + esc(s) + '" title="' + esc(s) + '">';
+}
+/** The filter on top (all three sub-tabs): mine, material, date range. */
+function rosGlobalBar(st) {
+  var mines = {}, mats = {}, g = S.ros.g;
+  leadsOf(ROS_FID).forEach(function (l) {
+    if (!rosShows(l) || !(rosIn('fresh', l) || rosIn('ful', l) || rosIn('done', l))) return;
+    var m = rosMine(l), t = rosMat(l);
+    if (m) mines[m.toUpperCase()] = mines[m.toUpperCase()] || m;
+    if (t) mats[t.toUpperCase()] = mats[t.toUpperCase()] || t;
+  });
+  function sel(id, all, map, cur) {
+    var keys = Object.keys(map).sort(function (a, b) { return a.localeCompare(b); });
+    if (cur && !map[cur.toUpperCase()]) keys.unshift(cur.toUpperCase()), map[cur.toUpperCase()] = cur;
+    return '<select class="inp' + (cur ? ' on' : '') + '" id="' + id + '"><option value="">' + all + '</option>' +
+      keys.map(function (k) { return '<option value="' + esc(map[k]) + '"' + (cur && cur.toUpperCase() === k ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }).join('') + '</select>';
+  }
+  var any = g.mine || g.mat || g.from || g.to;
+  return '<div class="ros-g">' + sel('rosGMine', 'All mines', mines, g.mine) + sel('rosGMat', 'All materials', mats, g.mat) +
+    '<span class="gl" title="The date range looks at this date">' + esc(ROS_DATE[S.ros.sub] === 'Ready by' ? nice(rosRbKey(st)) : ROS_DATE[S.ros.sub]) + '</span>' +
+    '<input type="date" class="inp' + (g.from ? ' on' : '') + '" id="rosGFrom" value="' + esc(g.from) + '" title="From"><span>–</span>' +
+    '<input type="date" class="inp' + (g.to ? ' on' : '') + '" id="rosGTo" value="' + esc(g.to) + '" title="To">' +
+    (any ? '<button class="lnk" data-act="rosGClear">Clear</button>' : '') + '</div>';
+}
+function rosActs(sub, l, st) {
+  var can = canAct(ROS_FID, l, ROS_K), busy = S.ros.busy[l.id], id = esc(l.id);
+  if (busy) return '<span class="spin sm"></span>';
+  if (sub === 'fresh') {
+    if (!can) return '<span class="lock">Not assigned to you</span>';
+    return '<button class="btn btn-ghost btn-sm" data-rsave="' + id + '"' + (rosDirty(st, l) ? '' : ' hidden') + '>Save</button>' +
+      '<button class="btn btn-dark btn-sm" data-rdone="' + id + '" title="Answer “' + esc(rosDoneStatus(st)) + '” and move it to the next step">Done ✓</button>';
+  }
+  if (!can) return '<span class="lock">Not assigned to you</span>';
+  if (sub === 'ful') return '<button class="btn btn-dark btn-sm" data-rready="' + id + '" title="Production of this order is done">Ready ✓</button>';
+  return '<button class="btn btn-ghost btn-sm" data-rundo="' + id + '" title="Marked ready by mistake: back to Orders to be fulfilled">Undo</button>';
+}
+function renderRoster(keep) {
+  if (S.view !== 'roster') return;
+  var st = rosStep(), view = $('view'), sub = S.ros.sub;
+  if (!st) { view.innerHTML = '<div class="page"><div class="empty">The Order → Delivery flow has no “Confirm at station” step.</div></div>'; return; }
+  var old = $('rosWrap'), sc = keep && old ? { t: old.scrollTop, l: old.scrollLeft } : null;
+  var cols = rosCols(st), all = rosBase(sub).length, f = S.ros.f[sub] || {}, srt = S.ros.sort[sub];
+  var rows = rosSort(cols, rosRows(st, cols)), nf = Object.keys(f).length, fresh = sub === 'fresh';
+  var subs = '<div class="seg ros-subs">' + ROS_SUBS.map(function (x) {
+    var n = rosBase(x[0]).filter(function (l) { return rosGlobal(x[0], l, st); }).length;
+    return '<button class="' + (x[0] === sub ? 'on' : '') + '" data-rsub="' + x[0] + '">' + esc(x[1]) + ' <span class="n">' + n + '</span></button>';
+  }).join('') + '</div>';
+  var head = '<th><span class="h" style="cursor:default">Sr.</span></th>' + cols.map(function (c) {
+    var on = f[c.k] || (srt && srt.k === c.k);
+    return '<th class="' + (c.fill ? 'fill' : '') + (on ? ' on' : '') + '"><button class="h" data-rcol="' + esc(c.k) + '">' + esc(c.l) + (c.req ? ' <i>*</i>' : '') +
+      ' <span class="car">' + (srt && srt.k === c.k ? (srt.dir > 0 ? '▲' : '▼') : '▾') + '</span></button></th>';
+  }).join('') + (fresh ? '<th class="fill"><span class="h" style="cursor:default">Note</span></th>' : '') +
+    '<th><span class="h" style="cursor:default;justify-content:flex-end">' + (fresh ? 'Done' : sub === 'ful' ? 'Ready' : '') + '</span></th>';
+  var body = rows.map(function (l, i) {
+    var can = canAct(ROS_FID, l, ROS_K), dirty = fresh && can && rosDirty(st, l);
+    var tds = cols.map(function (c) {
+      var dl = ' data-l="' + esc(c.l + (c.req && can ? ' *' : '')) + '"';   // phones show each row as a card: label + value
+      if (c.k === 'id') return '<td class="nw cid"' + dl + '><button class="oid mono" data-open="' + esc(l.id) + '" data-fid="' + ROS_FID + '" title="Open the order">' + esc(l.id) + '</button></td>';
+      if (c.cell) return '<td class="nw"' + dl + '>' + c.cell(l) + '</td>';
+      if (c.fill) return '<td class="fill' + (c.fl.t === 'date' ? ' nw' : ' txt') + '"' + dl + '>' + (can ? rosInput(l, c.fl) : esc(c.txt(l) || '—')) + '</td>';
+      var v = c.txt(l);
+      return '<td class="' + (c.k === 'party' ? 'party' : c.num ? 'nw' : 'wrap') + (v === '' ? ' emp' : '') + '"' + dl + '>' + (c.k.indexOf('r:') === 0 && isProdRef(ROS_FID, c.k.slice(2)) ? prodVal(v) : esc(v)) + '</td>';
+    }).join('');
+    var note = fresh ? '<td class="fill txt" data-l="Note">' + (can ? '<input class="ri note" data-rid="' + esc(l.id) + '" data-rnote="1" placeholder="What was said…" value="' + esc((S.ros.ed[l.id] || {}).note || '') + '">' : '') + '</td>' : '';
+    return '<tr' + (dirty ? ' class="dirty"' : '') + ' data-rrow="' + esc(l.id) + '"><td class="n">' + (i + 1) + '</td>' + tds + note + '<td class="ract"><div class="acts">' + rosActs(sub, l, st) + '</div></td></tr>';
+  }).join('');
+  var emptyTxt = { fresh: 'No order is waiting at “' + esc(st.cfg.label) + '”.', ful: 'No order is waiting for production.', done: 'No order is marked ready yet.' }[sub];
+  if (!rows.length) body = '<tr><td colspan="' + (cols.length + (fresh ? 3 : 2)) + '"><div class="empty">' + (all ? 'No order matches these filters.' : emptyTxt) + '</div></td></tr>';
+  var hint = fresh ? 'Fill the row, then <b>Done ✓</b>: the order moves to “' + esc(lab(ROS_FID, nextMain(ROS_FID, ROS_K) || '')) + '” on the board and to <b>Orders to be fulfilled</b>.'
+    : sub === 'ful' ? 'Earliest ' + esc(nice(rosRbKey(st))) + ' first. When the production is done, press <b>Ready ✓</b>: the order moves to <b>Completed orders</b>.'
+    : 'Production done. <b>Undo</b> puts an order back if it was marked by mistake.';
+  var qv = S.ros.q;
+  view.innerHTML = '<div class="ros"><div class="ros-top">' + subs + rosGlobalBar(st) + '</div>' +
+    '<div class="ros-bar"><span class="ros-cap">' + rows.length + ' of ' + all + ' orders</span>' +
+    '<input class="inp ros-q" id="rosQ" placeholder="Search the table…" value="' + esc(qv) + '">' +
+    (nf || srt || qv ? '<button class="lnk" data-act="rosClear">Clear column filters</button>' : '') +
+    '<span class="hint" style="margin-left:auto">' + hint + '</span></div>' +
+    '<div class="ros-wrap" id="rosWrap"><table class="ros-t" id="rosTbl"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+  if (sc) { $('rosWrap').scrollTop = sc.t; $('rosWrap').scrollLeft = sc.l; }
+  if (keep && S.ros.focusQ) { var qi = $('rosQ'); qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+  S.ros.focusQ = false;
+}
+/** New data from the server: redraw, but not while someone is typing in the table or has a filter open. */
+function rosterSoon() {
+  if (S.view !== 'roster') return;
+  var a = document.activeElement, typing = a && a.closest && a.closest('#rosTbl') && /INPUT|SELECT|TEXTAREA/.test(a.tagName);
+  if (typing || $('rpop')) { clearTimeout(rosterSoon.t); rosterSoon.t = setTimeout(rosterSoon, 3000); return; }
+  renderRoster(true);
+}
+function rosSetSub(sub) {
+  S.ros.sub = sub; S.ros.q = '';
+  try { localStorage.setItem('lo_ros_sub', sub); } catch (e) {}
+  rosClosePop(); renderRoster();
+}
+
+/* ---- Excel-style column filter: sort, select all / clear, search, values with counts, Cancel / OK */
+function rosClosePop() { var p = $('rpop'); if (p) p.remove(); }
+function rosOpenCol(k, btn) {
+  rosClosePop();
+  var st = rosStep(), cols = rosCols(st), c = cols.filter(function (x) { return x.k === k; })[0];
+  if (!c) return;
+  var cnt = {}, first = {}, cur = (S.ros.f[S.ros.sub] || {})[k];
+  rosRows(st, cols, k).forEach(function (l) { var v = String(c.txt(l) || '').trim(); cnt[v] = (cnt[v] || 0) + 1; if (!first[v]) first[v] = l; });
+  (cur || []).forEach(function (v) { if (!(v in cnt)) cnt[v] = 0; });
+  var vals = Object.keys(cnt).sort(function (a, b) {
+    if (c.num && first[a] && first[b]) return c.num(first[a]) - c.num(first[b]);
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  });
+  var p = document.createElement('div');
+  p.className = 'rpop'; p.id = 'rpop'; p.dataset.k = k;
+  var srt = S.ros.sort[S.ros.sub], s = srt && srt.k === k ? srt.dir : 0;
+  p.innerHTML = '<button class="so' + (s > 0 ? ' on' : '') + '" data-rsort="1">Sort A → Z</button><button class="so' + (s < 0 ? ' on' : '') + '" data-rsort="-1">Sort Z → A</button><hr>' +
+    '<div class="row"><button class="lnk" data-rall="1">Select all ' + vals.length + '</button> - <button class="lnk" data-rall="0">Clear</button><span class="r" id="rpopN">Displaying ' + vals.length + '</span></div>' +
+    '<div class="s"><input class="inp" id="rpopQ" placeholder="Search…" autocomplete="off"></div><div class="vals" id="rpopV">' +
+    vals.map(function (v) { return '<label data-v="' + esc(v.toLowerCase()) + '"><input type="checkbox" value="' + esc(v) + '"' + (!cur || cur.indexOf(v) > -1 ? ' checked' : '') + '><span>' + esc(v === '' ? '(Blanks)' : v) + '</span><span class="c">' + cnt[v] + '</span></label>'; }).join('') +
+    '</div><div class="ft"><button class="btn btn-ghost btn-sm" data-rpop="cancel">Cancel</button><button class="btn btn-dark btn-sm" data-rpop="ok">OK</button></div>';
+  document.body.appendChild(p);
+  var r = btn.getBoundingClientRect(), w = 290;
+  p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  p.style.top = Math.min(r.bottom + 4, Math.max(8, window.innerHeight - p.offsetHeight - 8)) + 'px';
+  setTimeout(function () { var q = $('rpopQ'); if (q && window.matchMedia('(pointer:fine)').matches) q.focus(); }, 0);
+}
+function rosPopApply() {
+  var p = $('rpop'); if (!p) return;
+  var k = p.dataset.k, f = S.ros.f[S.ros.sub] || (S.ros.f[S.ros.sub] = {});
+  var boxes = [].slice.call(p.querySelectorAll('.vals input')), on = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+  if (on.length === boxes.length) delete f[k]; else f[k] = on;
+  rosClosePop(); renderRoster(true);
+}
+
+/* ---- Save / Done / Ready / Undo */
+function rosLead(id) { return findLead(ROS_FID, id); }
+function rosAfter(r) {
+  if (!r) return;
+  if (r.extra) Object.keys(r.extra).forEach(function (f) { (r.extra[f] || []).forEach(function (x) { if (x) mergeLead(f, x); }); });
+  if (r.detail) { S.det[ROS_FID + '|' + r.detail.lead.id] = r.detail; mergeLead(ROS_FID, r.detail.lead); }
+  saveCache();
+}
+function rosRun(id, mutate, server, okMsg) {
+  var l = rosLead(id); if (!l) return;
+  var snap = JSON.stringify(l), ed = S.ros.ed[id];
+  S.ros.busy[id] = 1;
+  mutate(l);
+  delete S.ros.ed[id];
+  toast(okMsg, 'ok');
+  renderRoster(true);
+  server().then(function (r) { delete S.ros.busy[id]; rosAfter(r); renderRoster(true); })
+    .catch(function (e) {
+      delete S.ros.busy[id];
+      var a = leadsOf(ROS_FID);
+      for (var i = 0; i < a.length; i++) if (a[i].id === id) a[i] = JSON.parse(snap);
+      if (ed) S.ros.ed[id] = ed;
+      renderRoster(true);
+      toast('Not saved: ' + errMsg(e), 'err');
+    });
+}
+function rosSave(id) {
+  var st = rosStep(), l = rosLead(id); if (!st || !l) return;
+  var fields = rosChanged(st, l), note = String((S.ros.ed[id] || {}).note || '').trim();
+  if (!Object.keys(fields).length && !note) { toast('Nothing new to save.', 'err'); return; }
+  rosRun(id, function (lead) {
+    var x = lead.s[ROS_K] || (lead.s[ROS_K] = { f: {} }); x.f = x.f || {};
+    Object.keys(fields).forEach(function (h) { var fl = st.fields.filter(function (z) { return z.k === h; })[0], v = fields[h]; if (fl && fl.t === 'date') v = dayMs(v); if (v === '' || v == null) delete x.f[h]; else x.f[h] = v; });
+    if (note) lead.nN = (lead.nN || 0) + 1;
+  }, function () { return call('saveStepDraft', ROS_FID, id, ROS_K, { fields: fields, note: note, photos: [] }); }, id + ' — saved, stays at “' + st.cfg.label + '”');
+}
+function rosDone(id) {
+  var st = rosStep(), l = rosLead(id); if (!st || !l) return;
+  var status = rosDoneStatus(st), fields = rosChanged(st, l), note = String((S.ros.ed[id] || {}).note || '').trim();
+  var rule = ruleOf(st.cfg.rules || {}, ROS_K, status, isLastMain(ROS_FID, ROS_K) && !st.cfg.side);
+  var miss = (st.cfg.required || []).filter(function (ref) {
+    var h = ref.slice(ref.indexOf(':') + 1), sk = ref.slice(0, ref.indexOf(':'));
+    var v = sk === ROS_K ? rosFv(l, h) : refVal(l, ref);
+    return v === '' || v == null;
+  });
+  if (miss.length) {
+    toast(id + ' — fill in: ' + miss.map(function (r) { return nice(r.slice(r.indexOf(':') + 1)); }).join(', '), 'err');
+    miss.forEach(function (r) { var el = document.querySelector('[data-rid="' + id + '"][data-rf="' + r.slice(r.indexOf(':') + 1) + '"]'); if (el) el.classList.add('miss'); });
+    var first = document.querySelector('[data-rid="' + id + '"].miss'); if (first) first.focus();
+    return;
+  }
+  var fr = fieldRuleLocal(ROS_FID, ROS_K, fields);
+  if (fr && (rule === 'next' || rule === 'stay')) rule = fr.action;
+  var nx = nextMain(ROS_FID, ROS_K);
+  rosRun(id, function (lead) {
+    applyAnswer(ROS_FID, lead, ROS_K, status, fields, rule);
+    if (note) lead.nN = (lead.nN || 0) + 1;
+  }, function () { return call('submitStep', ROS_FID, id, ROS_K, { status: status, fields: fields, note: note, photos: [] }); },
+  id + ' — done, moved to “' + (rule === 'next' && nx ? lab(ROS_FID, nx) : ruleText(ROS_FID, ROS_K, rule).replace(/ —.*$/, '')) + '”');
+}
+/** Ready ✓ / Undo: one tap (24 Nov 2026 — Undo is the way back from a wrong Ready). */
+function rosReady(id, on) {
+  if (S.ros.busy[id]) return;
+  rosRun(id, function (l) {
+    l.rdy = on ? { u: S.me.username, n: S.me.name, t: Date.now(), v: '', f: JSON.parse(JSON.stringify(((l.s || {})[ROS_K] || {}).f || {})) } : null;
+  }, function () { return call('markProductionReady', id, on, ''); },
+  on ? id + ' — production ready ✓, moved to Completed orders' : id + ' — back in Orders to be fulfilled');
+}
+
+/* ---- events (the page's own click handler opens the order on data-open) */
+document.addEventListener('click', function (ev) {
+  var t = ev.target, el, p = $('rpop');
+  if (p && !t.closest('#rpop') && !t.closest('[data-rcol]')) rosClosePop();
+  if ((el = t.closest('[data-rsub]'))) { rosSetSub(el.dataset.rsub); return; }
+  if ((el = t.closest('[data-rcol]'))) { if (p && p.dataset.k === el.dataset.rcol) rosClosePop(); else rosOpenCol(el.dataset.rcol, el); return; }
+  if ((el = t.closest('[data-rsort]'))) { S.ros.sort[S.ros.sub] = { k: $('rpop').dataset.k, dir: Number(el.dataset.rsort) }; rosClosePop(); renderRoster(true); return; }
+  if ((el = t.closest('[data-rall]'))) { var on = el.dataset.rall === '1'; [].forEach.call($('rpop').querySelectorAll('.vals label'), function (lb) { if (!lb.hidden) lb.querySelector('input').checked = on; }); return; }
+  if ((el = t.closest('[data-rpop]'))) { if (el.dataset.rpop === 'ok') rosPopApply(); else rosClosePop(); return; }
+  if ((el = t.closest('[data-rsave]'))) { rosSave(el.dataset.rsave); return; }
+  if ((el = t.closest('[data-rdone]'))) { rosDone(el.dataset.rdone); return; }
+  if ((el = t.closest('[data-rready]'))) { rosReady(el.dataset.rready, true); return; }
+  if ((el = t.closest('[data-rundo]'))) { rosReady(el.dataset.rundo, false); return; }
+  if ((el = t.closest('[data-act="rosClear"]'))) { ev.stopPropagation(); S.ros.f[S.ros.sub] = {}; delete S.ros.sort[S.ros.sub]; S.ros.q = ''; renderRoster(true); return; }
+  if ((el = t.closest('[data-act="rosGClear"]'))) { ev.stopPropagation(); S.ros.g = { mine: '', mat: '', from: '', to: '' }; renderRoster(true); }
+}, true);
+document.addEventListener('input', function (ev) {
+  var t = ev.target;
+  if (t.id === 'rpopQ') {
+    var q = t.value.toLowerCase().trim(), n = 0;
+    [].forEach.call($('rpop').querySelectorAll('.vals label'), function (lb) { var hit = !q || lb.dataset.v.indexOf(q) > -1; lb.hidden = !hit; if (hit) n++; });
+    $('rpopN').textContent = 'Displaying ' + n;
+    return;
+  }
+  if (t.id === 'rosQ') { S.ros.q = t.value; S.ros.focusQ = true; clearTimeout(S.ros.qt); S.ros.qt = setTimeout(function () { renderRoster(true); }, 250); return; }
+  if (!t.dataset || !t.dataset.rid) return;
+  var id = t.dataset.rid, e = rosEd(id), st = rosStep(), l = rosLead(id);
+  if (t.dataset.rnote) e.note = t.value; else e.fields[t.dataset.rf] = t.value;
+  t.classList.remove('miss');
+  if (!st || !l) return;
+  var row = t.closest('tr'), dirty = rosDirty(st, l), sv = row && row.querySelector('[data-rsave]');
+  if (row) row.classList.toggle('dirty', dirty);
+  if (sv) sv.hidden = !dirty;
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target, gk = { rosGMine: 'mine', rosGMat: 'mat', rosGFrom: 'from', rosGTo: 'to' }[t.id];
+  if (gk) { S.ros.g[gk] = t.value; renderRoster(true); return; }
+  if (t.dataset && t.dataset.rid && t.tagName === 'SELECT') t.dispatchEvent(new Event('input', { bubbles: true }));
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && $('rpop')) { rosClosePop(); return; }
+  if (ev.key === 'Enter' && $('rpop') && ev.target.id === 'rpopQ') { ev.preventDefault(); rosPopApply(); }
+});
+</script>

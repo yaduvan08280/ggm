@@ -107,7 +107,8 @@ function ggmPage_(out, gate) {
               boot: (gate && gate.boot) || null, error: (gate && gate.error) || '' };
   var bad = new RegExp('[' + String.fromCharCode(60, 8232, 8233) + ']', 'g');   // < and the two JS line separators
   var js = JSON.stringify(cfg).replace(bad, function (ch) { return String.fromCharCode(92) + 'u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); });
-  var tag = '<script>window.PORTAL_CFG=' + js + ';</script>' + GGM_CLIENT_ + portalPhotoTag_() + portalLangTag_();   // + profile photos, language (below)
+  var tag = '<script>window.PORTAL_CFG=' + js + ';</script>' + GGM_CLIENT_ + portalPhotoTag_() + portalLangTag_() +   // + profile photos, language (below)
+      (typeof portalCamTag_ === 'function' ? portalCamTag_() : '');   // + several photos per camera tap (GgmCamera.js)
   var html = out.getContent();
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + tag; }) : tag + html;
   return HtmlService.createHtmlOutput(html);

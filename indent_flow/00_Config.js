@@ -34,7 +34,9 @@ var SH = {
   SITES      : 'Sites',
   SECTIONS   : 'Sections',
   ITEM_REQ   : 'Item_Requests',
-  TRANSFERS  : 'Transfers'
+  TRANSFERS  : 'Transfers',
+  SCRAP_ITEMS: 'Scrap_Items',     // 15_Scrap.gs (28 Nov 2026)
+  SCRAP_SALES: 'Scrap_Sales'
 };
 
 /** The four sites. Stock, item lists and the store team are per-site. */
@@ -50,6 +52,15 @@ function isSite_(s) { return SITES.indexOf(String(s || '').toUpperCase().trim())
 /** Roles that must belong to exactly one site, and roles that work across all. */
 var SITE_BOUND_ROLES = ['USER', 'STORE'];
 function roleNeedsSite_(role) { return SITE_BOUND_ROLES.indexOf(String(role || '').toUpperCase()) !== -1; }
+/* Roles whose site is optional (24 Nov 2026): a stock manager given a site looks
+   after that site only; one left without a site (stored as ALL) looks after all. */
+var SITE_OPTIONAL_ROLES = ['STOCK_MANAGER'];
+function roleSiteOptional_(role) { return SITE_OPTIONAL_ROLES.indexOf(String(role || '').toUpperCase()) !== -1; }
+/** Is this person kept to one site's stock? */
+function siteLocked_(actor) {
+  if (roleNeedsSite_(actor.Role)) return true;
+  return roleSiteOptional_(actor.Role) && isSite_(actor.Site);
+}
 
 /** Columns of every INV_<SITE> tab. */
 /* Columns of every INV_<SITE> tab.
@@ -165,7 +176,15 @@ var SCHEMA = {
   Item_Requests: ['Request_ID','Site','Kind','Item_Code','Item_Name','Part_Number',
                   'Changes_JSON','Before_JSON','Indent_ID','Status',
                   'Requested_By_ID','Requested_By','Requested_At',
-                  'Decided_By','Decided_At','Decision_Note']
+                  'Decided_By','Decided_At','Decision_Note'],
+
+  /* Scrap (15_Scrap.gs, 28 Nov 2026): items whose every issue leaves the same
+     quantity of scrap, and purchase's sales of that scrap. */
+  Scrap_Items: ['Scrap_Item_ID','Site','Item_Code','Item_Name','Part_Number','Unit','Opening_Scrap',
+                'Tracked_From','Added_By_ID','Added_By','Added_At','Active','Stopped_By','Stopped_At','Remarks'],
+  Scrap_Sales: ['Sale_ID','Site','Item_Code','Item_Name','Part_Number','Unit','Qty_Sold','Total_Kg',
+                'Total_Amount','Sold_To','Sale_Date','Remarks','Photo_URLs','Entered_By_ID','Entered_By',
+                'Entered_At','Status','Cancelled_By','Cancelled_At','Cancel_Reason']
 };
 
 /** The inventory tabs are declared per site, outside SCHEMA, because their
@@ -276,7 +295,10 @@ var STATUS = {
   CANCELLED         : 'CANCELLED'
 };
 
-var ROLES = ['ADMIN','STORE','PURCHASE','PC','USER'];
+/* STOCK_MANAGER (added 24 Nov 2026): looks after one site's stock and records
+   goods that left the shelf without an indent — what was taken, when, and by
+   whom (14_StockOut.gs). Sees the stock screens; works no indent step. */
+var ROLES = ['ADMIN','STORE','PURCHASE','PC','USER','STOCK_MANAGER'];
 
 /** Languages the app speaks. `code` is what is stored on the user. */
 var LANGUAGES = [
@@ -428,7 +450,12 @@ var STOCK_TXN = {
      different building, and counting it as use would inflate the average
      daily consumption at one site and starve it at the other. */
   TRANSFER_OUT      : 'TRANSFER_OUT',
-  TRANSFER_IN       : 'TRANSFER_IN'
+  TRANSFER_IN       : 'TRANSFER_IN',
+  /* Recorded by the stock manager: goods somebody took with no indent, dated
+     the day they were taken. Consumption, like an issue. An undo puts the
+     same quantity back and takes it off the consumption again. */
+  MANUAL_OUT        : 'MANUAL_OUT',
+  MANUAL_OUT_UNDO   : 'MANUAL_OUT_UNDO'
 };
 
 /** Where a transfer has got to. */
@@ -464,6 +491,7 @@ var HISTORY_SCOPE = {
   STORE    : ['STORE_VERIFY','RECEIVE_CHECK','SEND_TO_STATION','PLANT_RECEIVE','STOCK'],
   PURCHASE : ['INDENT_RAISED','PURCHASE_MODE','ADMIN_APPROVAL','SET_ETA','FOLLOW_UP','QUOTE'],
   PC       : ['FOLLOWUP','REMINDER'],
+  STOCK_MANAGER: ['STOCK'],
   USER     : 'OWN'
 };
 
@@ -485,5 +513,7 @@ var DEFAULT_SETTINGS = [
   ['DIRECT_PURCHASE_LIMIT','0',
    'Rupee ceiling the purchase team may spend without admin approval. 0 = no ceiling.'],
   ['IMS_PUSH_ENABLED','FALSE',
-   'TRUE = also write every stock movement to that site IMS sheet. Keep FALSE while the store teams fill the IMS sheets by hand, or movements are counted twice.']
+   'TRUE = also write every stock movement to that site IMS sheet. Keep FALSE while the store teams fill the IMS sheets by hand, or movements are counted twice.'],
+  ['MANUAL_OUT_MAX_DAYS','31',
+   'How many days back the stock manager may date a manual stock out (the day the goods were taken).']
 ];

@@ -423,30 +423,9 @@ function addNewTask(token, doerName, taskText, dueDate, givenBy, fileDataArray) 
   }
   try {
     lock.waitLock(20000); 
-    let attachmentUrls = [];
-    if (fileDataArray && fileDataArray.length > 0) {
-       try {
-           const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
-           for (let i = 0; i < fileDataArray.length; i++) {
-               let f = fileDataArray[i];
-               if (f && f.fileId) { attachmentUrls.push(bigUploadTake_(f, folder)); continue; }   // over 5 MB: already in Drive (BigUpload.js)
-               let safeMimeType = (f.mimeType && f.mimeType.trim() !== "") ? f.mimeType : "application/octet-stream";
-               let safeFilename = f.filename || ("Attachment_" + (i + 1));
-               let decodedBytes = Utilities.base64Decode(f.base64);
-               let blob = Utilities.newBlob(decodedBytes, safeMimeType, safeFilename);
-               let file = folder.createFile(blob);
-               try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(shareErr) { }
-               attachmentUrls.push(file.getUrl());
-           }
-       } catch (driveError) {
-           let errStr = driveError.toString();
-           if (errStr.includes("Access denied") || errStr.includes("permission")) {
-               return { success: false, error: "Google Drive Access Denied!\n\n1. Try opening App in Incognito Mode.\n2. Ensure App Deployment is 'Execute as: Me'." };
-           }
-           return { success: false, error: "Drive Upload Failed: " + errStr };
-       }
-    }
-
+    const up = maUploadFiles_(fileDataArray);
+    if (up.error) return { success: false, error: up.error };
+    let attachmentUrls = up.urls;
     let attachmentString = attachmentUrls.join(',');
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sheet = ss.getSheetByName(SHEET_NAME);
@@ -468,6 +447,33 @@ function addNewTask(token, doerName, taskText, dueDate, givenBy, fileDataArray) 
     return { success: true, message: "Task " + nextTaskId + " created successfully!" };
   } catch (error) { return { success: false, error: error.toString() };
   } finally { lock.releaseLock(); }
+}
+
+/** Files from the page (GGMUpload.pack: base64, or fileId when already in Drive) → Drive links. { urls } or { error }. */
+function maUploadFiles_(fileDataArray) {
+  const urls = [];
+  if (!fileDataArray || !fileDataArray.length) return { urls: urls };
+  try {
+    const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+    for (let i = 0; i < fileDataArray.length; i++) {
+      let f = fileDataArray[i];
+      if (!f) continue;
+      if (f.fileId) { urls.push(bigUploadTake_(f, folder)); continue; }   // over 5 MB: already in Drive (BigUpload.js)
+      let safeMimeType = (f.mimeType && f.mimeType.trim() !== "") ? f.mimeType : "application/octet-stream";
+      let safeFilename = f.filename || ("Attachment_" + (i + 1));
+      let blob = Utilities.newBlob(Utilities.base64Decode(f.base64), safeMimeType, safeFilename);
+      let file = folder.createFile(blob);
+      try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (shareErr) { }
+      urls.push(file.getUrl());
+    }
+    return { urls: urls };
+  } catch (driveError) {
+    let errStr = driveError.toString();
+    if (errStr.includes("Access denied") || errStr.includes("permission")) {
+      return { error: "Google Drive Access Denied!\n\n1. Try opening App in Incognito Mode.\n2. Ensure App Deployment is 'Execute as: Me'." };
+    }
+    return { error: "Drive Upload Failed: " + errStr };
+  }
 }
 
 // ==========================================
@@ -540,7 +546,11 @@ function transferTask(token, taskId, newDoerName, newDueDate, transferReason) {
   } finally { lock.releaseLock(); }
 }
 
-function editTask(token, taskId, newDoerName, newTaskText, newDueDate) {
+/**
+ * att (optional, 24 Nov 2026) = { keep: [links already on the task that stay], add: [new files from the page] }.
+ * Left out → the attachments are not touched. A removed file only leaves the task; it stays in the Drive folder.
+ */
+function editTask(token, taskId, newDoerName, newTaskText, newDueDate, att) {
   var sess = maSessionOrNull_(token);
   if (!sess) return { success: false, error: 'SESSION_EXPIRED' };
   if (sess.ea) return MA_EA_DENIED;
@@ -560,6 +570,14 @@ function editTask(token, taskId, newDoerName, newTaskText, newDueDate) {
     if (newDoerName)  sheet.getRange(row, 3).setValue(newDoerName);
     if (newTaskText)  sheet.getRange(row, 4).setValue(newTaskText);
     if (newDueDate)   sheet.getRange(row, 5).setNumberFormat('@STRING@').setValue(newDueDate);
+    if (att && typeof att === 'object') {
+      const cell = sheet.getRange(row, 12), now = String(cell.getDisplayValue() || '').split(',').map(function (x) { return x.trim(); }).filter(String);
+      const keep = (att.keep || []).map(function (x) { return String(x).trim(); }).filter(function (x) { return now.indexOf(x) > -1; });   // only links the task already has
+      const up = maUploadFiles_(att.add || []);
+      if (up.error) return { success: false, error: up.error };
+      const next = keep.concat(up.urls);
+      if (next.join(',') !== now.join(',')) cell.setValue(next.join(','));
+    }
 
     _clearCached(CACHE_KEY_MASTER);
     return { success: true, message: "Task " + taskId + " updated successfully!" };

@@ -500,6 +500,16 @@ code.wrap{display:block;margin-top:6px;word-break:break-all;white-space:normal;l
   background:#fff;font:inherit;outline:none;transition:.22s var(--ease)}
 .search input:focus{border-color:var(--indigo);box-shadow:0 0 0 4px rgba(99,102,241,.13)}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ink-4);width:17px;height:17px}
+.lpick{min-width:260px}
+.lpick-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:#fff;border:1.5px solid var(--line);
+  border-radius:13px;box-shadow:var(--sh-2, 0 12px 32px rgba(15,23,42,.14));max-height:340px;overflow:auto;padding:5px}
+.lpick-list button{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;text-align:left;
+  padding:9px 12px;border:0;border-radius:9px;background:none;font:inherit;font-size:14px;color:var(--ink-1, #0f172a);cursor:pointer}
+.lpick-list button.on,.lpick-list button:hover{background:rgba(99,102,241,.09)}
+.lpick-list .pn{color:var(--ink-3)}
+.lpick-list .sc{font-size:11.5px;color:var(--ink-4);white-space:nowrap}
+.lpick-list mark{background:rgba(250,204,21,.45);color:inherit;border-radius:3px;padding:0 1px}
+.lpick-list .more{padding:9px 12px;font-size:12.5px;color:var(--ink-4)}
 .photo-drop{border:2.2px dashed var(--line);border-radius:var(--r);padding:18px;text-align:center;
   cursor:pointer;transition:.25s var(--ease);background:#FBFCFE;position:relative;min-height:112px;
   display:grid;place-items:center}
@@ -672,4 +682,42 @@ tr.checkpoint td{opacity:.66;font-style:italic}
 
 /* a transfer standing on the doorstep waiting to be counted in */
 .trf-in{border:2px solid var(--amber);box-shadow:0 10px 26px rgba(245,158,11,.20),var(--sh-in)}
+/* scrap (28 Nov 2026): one card per item on the scrap list, the sales below */
+.scrap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.scrap-card{padding:16px}
+.scrap-card.off{opacity:.8;background:#F8FAFC}
+.sc-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.sc-name{min-width:0;overflow-wrap:anywhere}
+.sc-now{text-align:right;white-space:nowrap;color:var(--ink-3);font-weight:700}
+.sc-now span{font-size:24px;font-weight:850;color:var(--ink-3)}
+.sc-now.has span{color:#B45309}
+.sc-now .muted{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.sc-figs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;padding-top:11px;border-top:1px solid #F1F5F9}
+.sc-figs>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sc-figs .muted{font-size:10.5px;line-height:1.25}
+.sc-figs b{font-size:15px}
+.sc-figs b.pos{color:#047857}.sc-figs b.neg{color:#BE123C}
+.sc-note{font-size:12px;margin-top:8px}
+.sc-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.scrap-month button{min-width:38px}
+.scrap-month button[data-scrapmonth]{font-size:20px;line-height:1;padding:5px 12px;font-weight:800}
+table.scrap-sales td:first-child,table.scrap-sales .btn{white-space:nowrap}
+table.scrap-sales td .scrap-ph{display:inline-block;margin:0 6px 2px 0}
+.scrap-month button[disabled]{opacity:.35;cursor:default}
+.scrap-ph{white-space:nowrap;font-weight:700;color:var(--indigo-d);text-decoration:none}
+@media(max-width:640px){
+  .scrap-grid{grid-template-columns:1fr}
+  .sc-figs{grid-template-columns:repeat(2,1fr);row-gap:10px}
+  .sc-act .btn{flex:1 1 140px}
+  /* sales: one card per sale instead of a wide table */
+  .tablewrap.scrap-wrap{overflow:visible;border:0;background:none;box-shadow:none}
+  table.scrap-sales{min-width:0}
+  table.scrap-sales thead{display:none}
+  table.scrap-sales tr{display:block;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;margin-bottom:10px;box-shadow:var(--sh-1)}
+  table.scrap-sales td{display:flex;gap:10px;padding:5px 0;border:0}
+  table.scrap-sales td::before{content:attr(data-l);flex:0 0 34%;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-4);padding-top:2px}
+  table.scrap-sales td>*{min-width:0}
+  table.scrap-sales td.ract{justify-content:flex-end}
+  table.scrap-sales td.ract:empty{display:none}
+}
 </style>

@@ -67,6 +67,7 @@ function warmCaches() {
   try { backfillAbsentOnce_(); } catch (e) { console.error('backfillAbsentOnce_: ' + e); }
   try { salSetupOnce_(); } catch (e) { console.error('salSetupOnce_: ' + e); }
   try { salImportOnce_(); } catch (e) { console.error('salImportOnce_: ' + e); }
+  try { dashWarm_(); } catch (e) { console.error('dashWarm_: ' + e); }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
   try {

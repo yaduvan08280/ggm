@@ -170,6 +170,11 @@ function submitServiceForm(formData) {
 }
 
 
+/** The dashboard still loads if the Delegated Tasks tab cannot be read. */
+function safeDelegated_(session) {
+  try { return dtPayload_(session); } catch (e) { Logger.log('dtPayload_: ' + e); return null; }
+}
+
 /** The dashboard still loads if the Checklist cannot be read. */
 function safeHistory_() {
   try { return monthHistory_(); } catch (e) { Logger.log('taskHistory_: ' + e); return []; }
@@ -425,7 +430,8 @@ function getLiveFleetData(token) {
       tasks: tasksData,
       // Driver tiles + history: every completion in the Checklist, and who can sign in.
       taskLog: session ? safeHistory_() : [],   // this month; the full log loads with a driver's history
-      people: session ? fleetPeople_(ss) : []
+      people: session ? fleetPeople_(ss) : [],
+      delegated: session ? safeDelegated_(session) : null   // Delegated Tasks (Delegated.js)
     });
 
   } catch (err) {

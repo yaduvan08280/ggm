@@ -77,7 +77,7 @@ const ctx = vm.createContext({ console: { log() {}, error() {}, warn() {} }, Dat
   SpreadsheetApp: { flush() {}, openById: i => book(IDS[i] || {}) },
   Session: { getScriptTimeZone: () => 'Asia/Kolkata' },
   Utilities: { formatDate: fmt, getUuid: () => 'u' } });
-for (const f of ['Code.js', 'NewaiRoutine.js', 'PortalApp.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
+for (const f of ['Code.js', 'NewaiRoutine.js', 'TonkRoutine.js', 'PortalApp.js']) vm.runInContext(fs.readFileSync(path.join(APP, f), 'utf8'), ctx, { filename: f });
 vm.runInContext(`portalCheck_ = function (tok) {
   if (tok === 'sunil') return { u: 'SUNIL JAT', n: 'SUNIL JAT', d: 'NEWAI - SUNIL JAT (KANTA) - 7878069717', p: '7878069717' };
   if (tok === 'deepak') return { u: 'DEEPAK', n: 'DEEPAK SHARMA', d: 'NEWAI - DEEPAK SHARMA (STORE) - 9799019943', p: '' };

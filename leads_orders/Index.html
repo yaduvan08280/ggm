@@ -31,7 +31,7 @@
       <div class="seg flows" id="flowSeg"></div>
       <div class="search" id="searchBox">
         <svg class="ic" viewBox="0 0 24 24" style="color:var(--ink-faint);width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" placeholder="Find a lead: ORD no., company, phone, product…" autocomplete="off" spellcheck="false">
+        <input id="q" placeholder="Find ORD no., company, phone, product…" autocomplete="off" spellcheck="false">
         <button class="x" id="qx" hidden aria-label="Clear">&times;</button>
         <div class="sugg" id="sugg" hidden></div>
       </div>
@@ -54,5 +54,7 @@
 window.BOOT_DATA = <?!= bootJson ?>;
 </script>
 <?!= include('App'); ?>
+<?!= include('ProductsUi'); ?>
+<?!= include('RosterUi'); ?>
 </body>
 </html>

@@ -1954,7 +1954,7 @@
                         <button onclick="haptic(); toggleRemark('${jid}')" class="btn-outline flex-1 btn-interactive"><i class="fa-regular fa-comment-dots mr-1.5"></i> Note</button>
                         ${actionBtnHTML}
                     </div>
-                    <input type="file" id="file-input-${sid}" multiple accept="*/*" class="hidden" onchange="handleFileSelect(this, '${jid}')">
+                    <input type="file" id="file-input-${sid}" multiple data-ggmmax="5" accept="*/*" class="hidden" onchange="handleFileSelect(this, '${jid}')">
                     <div id="file-preview-${sid}" class="hidden text-[10px] bg-blue-50 text-blue-600 p-2 rounded-lg font-bold mt-3 text-center w-full uppercase"></div>
                     <div id="remark-box-${sid}" class="hidden mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
                         <textarea id="remark-input-${sid}" rows="2" placeholder="Type your note here..." class="w-full bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs font-bold text-slate-700 outline-none focus:border-[#ff6b00] resize-none mb-3"></textarea>

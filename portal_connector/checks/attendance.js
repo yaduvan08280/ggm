@@ -87,7 +87,9 @@ const fill = (name, rows) => { const sh = book.insertSheet(name); rows.forEach((
 
 const SpreadsheetApp = { getActiveSpreadsheet: () => book, openById: () => book, flush() {},
   newDataValidation: () => { const o = chain({ build: () => ({}), requireValueInList: l => { dropdown = l; return o; } }); return o; }, ProtectionType: { SHEET: 'SHEET' } };
-const LockService = { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) };
+const DOC_LOCK = { busy: false };
+const LockService = { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }),
+  getDocumentLock: () => ({ tryLock: () => { if (DOC_LOCK.busy) return false; DOC_LOCK.busy = true; return true; }, releaseLock() { DOC_LOCK.busy = false; } }) };
 const Session = { getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => 'owner@x' }), getScriptTimeZone: () => 'Asia/Kolkata' };
 
 /* ---------- the hub signs the portal rows ---------- */
@@ -103,10 +105,12 @@ function portalRow(username, name, role, site, pw) {
 }
 
 /* ---------- the app ---------- */
+const TRIGS = [];
 const app = vm.createContext({ Utilities, CacheService, PropertiesService, SpreadsheetApp, LockService, Session,
   HtmlService: { createHtmlOutput: h => ({ getContent: () => h }) }, ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
-  ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ forSpreadsheet: () => ({ onChange: () => ({ create() {} }) }) }) }, Logger: { log() {} }, console, JSON, Math, Date, String, Number, Object, Array, Intl });
-['Config', 'Code', 'Fast', 'Auth', 'Attendance', 'Adminops', 'Sheetsetup', 'Triggers', 'Migration', 'GgmLogin', 'PortalApp', 'Photos', 'Punch', 'Salary']
+  ScriptApp: { getProjectTriggers: () => TRIGS.slice(), newTrigger: fn => ({ forSpreadsheet: () => ({ onChange: () => ({ create() { TRIGS.push({ getHandlerFunction: () => fn, kind: 'change' }); } }),
+    onEdit: () => ({ create() { TRIGS.push({ getHandlerFunction: () => fn, kind: 'edit' }); } }) }) }) }, Logger: { log() {} }, console, JSON, Math, Date, String, Number, Object, Array, Intl });
+['Config', 'Code', 'Fast', 'Auth', 'Attendance', 'Adminops', 'Sheetsetup', 'Triggers', 'Migration', 'GgmLogin', 'PortalApp', 'Photos', 'Punch', 'Salary', 'Dashboard']
   .forEach(f => vm.runInContext(fs.readFileSync(path.join(APPDIR, f + '.js'), 'utf8'), app, { filename: f + '.js' }));
 const A = c => vm.runInContext(c, app);
 const newRequest = () => A(`MEMO_ = {}; GGM_MEMO_ = {};`);   // each server call starts with empty per-request memory
@@ -583,6 +587,8 @@ t('changing a photo replaces it (one row per person)', book.tabs['Employee Photo
     setSu('TNK-002', ['Daily', 500, 2, 'Yes', '', 'GMPL', 'Cash']);
     setSu('NW-02', ['Fixed', 9000, '', '', '', '', 'Cash']);
     rules.v.push(['Newai', '', 'Daily', 400, '', '', '', 'Cash', 'test']);
+    // allowances (24 Nov 2026): TNK-001 food ₹3,100 + night shift ₹1,550 a month; NW-01 food only
+    su.v[sRow('TNK-001')][16] = 3100; su.v[sRow('TNK-001')][17] = 1550; su.v[sRow('NW-01')][16] = 2000;
     hol.v.push([new Date(Y, M - 1, 5), 'Test festival', '', '', '', '']);
     hol.v.push([new Date(Y, M - 1, 6), 'Newai only', 'Newai', '', '', '']);
     // attendance last month
@@ -618,24 +624,30 @@ t('changing a photo replaces it (one row per person)', book.tabs['Employee Photo
     const r1 = row('TNK-001'), r2 = row('TNK-002'), r3 = row('TNK-003'), n1 = row('NW-01'), n2 = row('NW-02');
     t('make: present = full + ½ half, + festival → payable; monthly = basic ÷ days in month × payable (no rounding)',
       mk.ok && r1.p === 11 && r1.fe === 1 && r1.su === 0 && r1.pa === 0 && r1.pd === 12 && r1.g === 12000 && r1.r === 1000);
-    t('…the advance is recovered in full from that salary: net = gross − advance', r1.ad === 3000 && r1.net === 9000 && r1.f === 'NAKUL GOYAL HUF' && r1.mo === 'Bank');
+    const fo1 = Math.round(3100 / D * 11), ns1 = Math.round(1550 / D * 11);
+    t('allowances: food and night shift together, each ÷ days in month × present days (not Sundays / festivals / paid absents)',
+      r1.fo === fo1 && r1.ns === ns1 && r1.g === 12000);
+    t('…a second person with food only; nobody else gets any', row('NW-01').fo === Math.round(2000 / D * 3) && row('NW-01').ns === 0 &&
+      r2.fo === 0 && r2.ns === 0 && mk.totals.allow === fo1 + ns1 + Math.round(2000 / D * 3));
+    t('…the advance is recovered in full from that salary: net = gross + allowances − advance', r1.ad === 3000 && r1.net === 9000 + fo1 + ns1 && r1.f === 'NAKUL GOYAL HUF' && r1.mo === 'Bank');
+    t('…the working shows the allowance sums', new RegExp('food ₹3,100 ÷ ' + D + ' × 11 = ').test(r1.how) && /night shift ₹1,550/.test(r1.how));
     const fe2 = sundays.indexOf(5) > -1 ? 0 : 1, pd2 = 4 + sundays.length + fe2 + 2;
     t('…daily pay: (present + paid Sundays + festival + 2 paid absents) × rate; a festival on a paid Sunday counts once',
       r2.su === sundays.length && r2.fe === fe2 && r2.pa === 2 && r2.pd === pd2 && r2.g === 500 * pd2);
     t('…a loan over 2 months takes half this month', r2.lo === 2500 && r2.net === 500 * pd2 - 2500);
     t('…no basic pay anywhere → held at ₹0, listed under problems', r3.held && r3.net === 0 && mk.problems.some(p => p.k === 'noBasic' && p.ids.indexOf('TNK-003') > -1));
-    t('…a site rule gives the pay type and rate (Newai daily ₹400) and a Newai-only holiday', n1.pt === 'Daily' && n1.b === 400 && n1.fe === 2 && n1.pd === 5 && n1.g === 2000);
+    t('…a site rule gives the pay type and rate (Newai daily ₹400) and a Newai-only holiday', n1.pt === 'Daily' && n1.b === 400 && n1.fe === 2 && n1.pd === 5 && n1.g === 2000 && n1.net === 2000 + n1.fo);
     t('…fixed pay is the basic whatever the days, plus the bonus', n2.g === 9000 && n2.bo === 700 && n2.net === 9700);
     t('…switched-off people with no days are left out; HR-unapproved days are noted', !row('TNK-004') && mk.problems.some(p => p.k === 'pending' && p.ids.indexOf('TNK-002') > -1));
     t('…totals add up (held rows not counted)', mk.totals.people === mk.rows.filter(r => !r.held).length && mk.totals.net === mk.rows.reduce((s, r) => s + r.net, 0) &&
       mk.totals.bank === r1.net && mk.byFirm.some(f => f.k === 'GMPL' && f.cash === r2.net));
     const tab = book.tabs['Salary ' + lm.toLocaleString('en-GB', { month: 'short' }).slice(0, 3) + ' ' + Y];
-    t('…the month gets its own tab: header row, one row each, a TOTAL row', !!tab && tab._s.v[4][0] === 'Emp ID' && tab._s.v[4][21] === 'Net pay ₹' &&
+    t('…the month gets its own tab: header row, one row each, a TOTAL row', !!tab && tab._s.v[4][0] === 'Emp ID' && tab._s.v[4][23] === 'Net pay ₹' && tab._s.v[4][16] === 'Food ₹' &&
       tab._s.v.some(r => r[0] === 'TOTAL') && /DRAFT/.test(tab._s.v[0][5]));
-    t('…the "How it was worked out" column explains each person', /Present 11 \(10 full \+ 2 half\) \+ festivals 1 = 12 days/.test(r1.how) && /net ₹9,000/.test(r1.how));
+    t('…the "How it was worked out" column explains each person', /Present 11 \(10 full \+ 2 half\) \+ festivals 1 = 12 days/.test(r1.how) && new RegExp('net ' + A(`salMoney_(${9000 + fo1 + ns1})`)).test(r1.how));
     newRequest();
     const home = A(`salaryHome('${AT}', '${ym}')`);
-    t('…reading it back: draft, every row, Accounts may lock (the month is over)', home.state === 'draft' && home.rows.length === mk.rows.length && home.canLock && home.rows.filter(r => r.id === 'TNK-001')[0].net === 9000);
+    t('…reading it back: draft, every row, Accounts may lock (the month is over)', home.state === 'draft' && home.rows.length === mk.rows.length && home.canLock && home.rows.filter(r => r.id === 'TNK-001')[0].net === 9000 + fo1 + ns1 && home.rows.filter(r => r.id === 'TNK-001')[0].fo === fo1);
     newRequest();
     t('…HR may make it but not lock it; a supervisor may not even look', A(`salaryHome('${hrT}', '${ym}')`).canLock === false && throws(() => A(`lockSalary('${hrT}', '${ym}')`), /Not authorised/) &&
       throws(() => A(`salaryHome('${supT}', '${ym}')`), /Not authorised/));
@@ -692,6 +704,117 @@ t('changing a photo replaces it (one row per person)', book.tabs['Employee Photo
       sv('NW-01')[13] === '001234567890123456' && /paid absents by slab/.test(sv('NW-01')[15]));
     t('…labour gets its daily rate when no group rule gives it; rows already filled are never overwritten',
       sv('TNK-005')[5] === 'Daily' && sv('TNK-005')[6] === 350 && sv('TNK-001')[6] === D * 1000);
+  }
+}
+
+/* ---------- 6i. Supervisor Dashboard tab (25 Nov 2026): app vs punch report per site, who marked how many ---------- */
+{
+  const yr = new Date().getFullYear(), D5 = yr + '-01-05';
+  if (new Date().getMonth() >= 2) {   // 5 January is not today and not in "last month" (the salary checks)
+    newRequest();
+    A(`dashWarm_()`);
+    t('dashboard: the tab is made once with today\'s date, and the on-edit trigger is installed', !!book.tabs['Supervisor Dashboard'] &&
+      TRIGS.filter(x => x.getHandlerFunction() === 'dashEdited' && x.kind === 'edit').length === 1);
+    newRequest(); A(`dashWarm_()`);
+    t('…the trigger is not added twice', TRIGS.filter(x => x.getHandlerFunction() === 'dashEdited').length === 1);
+
+    A(`ensureYearSheet_(ss_(), 'Newai', ${yr})`);
+    const tabOf = site => book.tabs[site + '_' + yr]._s, c5 = A(`dayCol_(${yr}, 1, 5)`) - 1;
+    const put = (site, id, code, bg, note) => { const tb = tabOf(site), r = tb.v.findIndex(x => x[0] === id); tb.v[r][c5] = code; (tb.bg[r] = tb.bg[r] || [])[c5] = bg || '#f4c7c3'; (tb.nt[r] = tb.nt[r] || [])[c5] = note || ''; };
+    put('Tonk', 'TNK-001', 'FD'); put('Tonk', 'TNK-002', 'HD'); put('Tonk', 'TNK-003', 'A', '', 'Auto-marked Absent: not marked by 15:00');
+    put('Tonk', 'TNK-005', ''); put('Tonk', 'TNK-004', '', '#d9d9d9');
+    put('Newai', 'NW-01', 'FD'); put('Newai', 'NW-02', 'FD');
+    const at = h => new Date(Date.parse(D5 + 'T' + h + ':00+05:30')), day = new Date(yr, 0, 5);
+    const log = book.tabs['AuditLog'];
+    [[at('09:10'), 'Tonk', day, 'TNK-001', 'Ramesh Kumar', 'MARK', 'Full Day', 'tonk.super', 'Supervisor'],
+     [at('09:11'), 'Tonk', day, 'TNK-002', 'Suresh Meena', 'MARK', 'Full Day', 'tonk.super', 'Supervisor'],
+     [at('09:30'), 'Tonk', day, 'TNK-002', 'Suresh Meena', 'RESUBMIT', 'Half Day', 'tonk.super', 'Supervisor'],
+     [at('10:00'), 'Newai', day, 'NW-01', 'x', 'MARK', 'Full Day', 'newai.sup', 'Supervisor'],
+     [at('11:00'), 'Newai', day, 'NW-02', 'x', 'HR_OVERRIDE', 'Full Day', 'hr1', 'HR'],
+     [at('11:05'), 'Tonk', day, 'TNK-001', 'x', 'HR_OVERRIDE', 'Half Day', 'hr1', 'HR'],
+     [at('15:00'), 'Tonk', day, '', '', 'AUTO_ABSENT', '1 marked Absent at 15:00', 'system', 'system'],
+     [new Date(Date.parse(yr + '-01-04T09:00:00+05:30')), 'Tonk', new Date(yr, 0, 4), 'TNK-003', 'x', 'MARK', 'Full Day', 'tonk.super', 'Supervisor']]
+      .sort((a, b) => a[0] - b[0]).forEach(r => log.appendRow(r));
+
+    // the punch report for 5 January (TNK-002: marked Half, punches say Full; NW-02 is not in it)
+    newRequest();
+    const up = A(`uploadPunchReport('${HRT}', ${JSON.stringify({ file: 'jan5.xlsx', dates: [D5], rows: [
+      { id: 'TNK-001', d: ['540,1100,2'] }, { id: 'TNK-002', d: ['540,1100,2'] }, { id: 'TNK-003', d: [''] }, { id: 'TNK-005', d: ['600,900,2'] }, { id: 'NW-01', d: ['FD'] }] })})`);
+    const pd = book.tabs['Punch Data'];
+    t('punch upload: the punches are also kept per day in a "Punch Data" tab', up.ok && !!pd && pd._s.v[1][0] === D5 && pd._s.v[1][1] === 'jan5.xlsx' &&
+      JSON.parse(pd._s.v[1][4])['TNK-002'] === '540,1100,2' && JSON.parse(pd._s.v[1][4])['TNK-003'] === '');
+    newRequest();
+    A(`uploadPunchReport('${HRT}', ${JSON.stringify({ file: 'jan5b.xlsx', dates: [D5], rows: [{ id: 'NW-01', d: ['HD'] }] })})`);
+    newRequest();
+    A(`uploadPunchReport('${HRT}', ${JSON.stringify({ file: 'jan5c.xlsx', dates: [D5], rows: [{ id: 'NW-01', d: ['FD'] }] })})`);
+    const kept = JSON.parse(pd._s.v[1].slice(4).join(''));
+    t('…a later upload of the same day replaces only the people in it (one row per day)', pd._s.v.filter(r => r[0] === D5).length === 1 && kept['NW-01'] === 'FD' && kept['TNK-002'] === '540,1100,2' && pd._s.v[1][1] === 'jan5c.xlsx');
+
+    const dsh = book.tabs['Supervisor Dashboard'];
+    dsh.getRange(3, 3).setValue(new Date(yr, 0, 5));
+    newRequest();
+    const d = A(`dashBuild_(ss_())`), S = n => d.sites.filter(x => x.site === n)[0], T = S('Tonk'), N = S('Newai');
+    t('dashboard: app counts per site from the marks (switched-off people left out)', d.iso === D5 && T.app.F === 1 && T.app.H === 1 && T.app.A === 1 && T.people === 4 && N.app.F === 2);
+    t('…punch counts: a fitting punch counts as the mark, a different one as what the punches say',
+      d.punch && T.pun.F === 2 && T.pun.H === 1 && T.pun.A === 1 && N.pun.F === 1);
+    t('…and the extra columns: mark ≠ punches, punched but not marked, marked but not in the report', T.diff === 1 && T.punchedNotMarked === 1 && T.notInReport === 0 && N.notInReport === 1);
+    const row = n => dsh._s.v.find(r => r[0] === n);
+    t('…table 1 in the tab: App / Punch / Diff for Full, Half, Absent and a TOTAL row', row('Tonk').slice(1, 10).join() === '1,2,-1,1,1,0,1,1,0' && row('Newai').slice(1, 4).join() === '2,1,1' &&
+      row('TOTAL')[1] === T.app.F + N.app.F + d.sites.filter(x => x.site !== 'Tonk' && x.site !== 'Newai').reduce((s, x) => s + x.app.F, 0));
+    const who = u => d.people.filter(x => x.user === u)[0];
+    t('dashboard: who marked — the last mark per person counts (re-mark replaces), other days are left out',
+      who('tonk.super').F === 1 && who('tonk.super').H === 1 && who('tonk.super').A === 0 && who('newai.sup').F === 1);
+    t('…HR counts only for people nobody marked; the auto Absent has its own line', who('hr1').F === 1 && who('hr1').H === 0 && d.auto === 1);
+    t('…shown as "Total (fulls / halves / absent)" with names from GGM Portal, then TOTAL and not marked yet',
+      !!row('Tonk Supervisor') && row('Tonk Supervisor')[3] === '2  (1 / 1 / 0)' && row('Tonk Supervisor')[1] === 'tonk.super' && row('Auto Absent (not marked by closing time)')[3] === '1  (0 / 0 / 1)' &&
+      row('TOTAL marked')[3] === '3  (1 / 1 / 1)' && Number(row('Not marked yet')[3]) >= 1 && /jan5c\.xlsx/.test(dsh._s.v[2][7]));
+    const sec = n => dsh._s.v.findIndex(r => r[0] === n), diffRow = id => dsh._s.v.find(r => r[1] === id);
+    t('…one section per site (TONK, NEWAI…), each with its own supervisors and totals; HR counted at the site of the employee',
+      sec('TONK') > -1 && sec('NEWAI') > sec('TONK') && /3 marked · 2 different from the punch report/.test(dsh._s.v[sec('TONK')][3]) &&
+      dsh._s.v.slice(sec('NEWAI')).some(r => r[1] === 'hr1' && r[3] === '1  (1 / 0 / 0)') && !dsh._s.v.slice(sec('TONK'), sec('NEWAI')).some(r => r[1] === 'hr1'));
+    t('…under each site the differences of that day: supervisor, employee ID, marked, should be as per punch (then name, punches)',
+      diffRow('TNK-002').slice(0, 11).join('|') === 'Tonk Supervisor|TNK-002|Half Day||Full Day|||Suresh Meena|||9:00 AM–6:20 PM (9h20)' &&
+      diffRow('TNK-005')[0] === '—' && diffRow('TNK-005')[2] === 'not marked' && diffRow('TNK-005')[4] === 'Half Day' &&
+      !diffRow('TNK-001') && !diffRow('NW-02') && dsh._s.v.some(r => r[0] === 'Differences: marked vs punch report (2)') && dsh._s.v.some(r => r[0] === 'None — every mark fits the punches.'));
+
+    // a date with no punch report
+    dsh.getRange(3, 3).setValue(new Date(yr, 0, 4));
+    newRequest();
+    const d4 = A(`dashBuild_(ss_())`);
+    t('…a date without a punch report shows "—" for the punch side and says so', !d4.punch && row('Tonk')[2] === '—' && /none kept/.test(dsh._s.v[2][7]) && !row('Tonk Supervisor') === false);
+    t('…the tables are rewritten, not stacked (one Tonk row); the site lists say the punch report is missing', dsh._s.v.filter(r => r[0] === 'Tonk').length === 1 &&
+      dsh._s.v.filter(r => r[0] === 'TONK').length === 1 && !diffRow('TNK-002') && dsh._s.v.some(r => /^No punch report for this date yet/.test(r[0])));
+
+    // the on-edit trigger: ticking Refresh rebuilds and unticks
+    dsh.getRange(3, 3).setValue(new Date(yr, 0, 5));
+    let ticked = true;
+    newRequest();
+    vm.runInContext(`dashEdited({ range: { getSheet: function () { return ss_().getSheetByName(DASH_TAB); }, getRow: function () { return 3; }, getColumn: function () { return 6; },
+      getValue: function () { return true; }, setValue: function (v) { globalThis.__tick = v; } } })`, app);
+    ticked = vm.runInContext('globalThis.__tick', app);
+    t('…ticking "Refresh" rebuilds it for the date in C3 and unticks the box', ticked === false && row('Tonk')[2] === 2);
+    newRequest();
+    vm.runInContext(`dashEdited({ range: { getSheet: function () { return ss_().getSheetByName('Employees'); }, getRow: function () { return 3; }, getColumn: function () { return 3; }, getValue: function () { return 1; } } })`, app);
+    t('…edits elsewhere do nothing', row('Tonk')[2] === 2);
+    // 25 Nov 2026: the tables are never wiped before the new ones are ready
+    const tonkRow = () => dsh._s.v.findIndex(r => r[0] === 'Tonk');
+    const before = tonkRow();
+    let seenEmpty = false;
+    const realCompute = vm.runInContext('dashCompute_', app);
+    vm.runInContext('dashCompute_', app);
+    app.__peek = () => { if (!dsh._s.v.some(r => r[0] === 'Tonk')) seenEmpty = true; };
+    vm.runInContext(`var __real = dashCompute_; dashCompute_ = function (a, b) { __peek(); return __real(a, b); };`, app);
+    newRequest(); A(`dashBuild_(ss_())`);
+    vm.runInContext(`dashCompute_ = __real;`, app);
+    t('dashboard: while it is being worked out the old tables stay on screen (no empty tab every 5 minutes)', !seenEmpty && tonkRow() === before && !!realCompute);
+    dsh.getRange(3, 3).setValue(new Date(yr, 0, 4));
+    newRequest(); A(`dashBuild_(ss_())`);
+    const lastRow = dsh.getLastRow(), tail = dsh._s.v.slice(lastRow - 3, lastRow).map(r => r[0]).join('|');
+    t('…a shorter result leaves nothing of the longer one below it', !dsh._s.v.slice(lastRow).some(r => (r || []).some(x => x !== '' && x !== undefined)) && !/Suresh Meena/.test(JSON.stringify(dsh._s.v)) && !!tail);
+    DOC_LOCK.busy = true;
+    newRequest();
+    t('…a second refresh while one is writing simply waits its turn (skipped, nothing half-written)', A(`dashBuild_(ss_())`) === null && dsh._s.v.some(r => r[0] === 'Tonk'));
+    DOC_LOCK.busy = false;
   }
 }
 

@@ -61,7 +61,11 @@ var TABS = {
   REMINDERS:  { name: 'Reminders',  head: ['ID', 'Username', 'Name', 'What to do', 'When', 'Repeat', 'Flow', 'Lead', 'Status', 'Created', 'Last sent'] },
   NOTIFY_LOG: { name: 'Notify Log', head: ['Time', 'Username', 'Kind', 'Key', 'Message', 'Result'] },
   // Order cycles (Cycles.js): one row per truck; a removed truck keeps its row with "Removed" filled
-  TRUCKS:     { name: 'Trucks',     head: ['Cycle No', 'Order No', 'Truck No.', 'Transporter', 'Driver Mob.', 'Weight (t)', 'Added', 'Added By', 'Removed'] }
+  TRUCKS:     { name: 'Trucks',     head: ['Cycle No', 'Order No', 'Truck No.', 'Transporter', 'Driver Mob.', 'Weight (t)', 'Added', 'Added By', 'Removed'] },
+  // Product details for the executives (Products.js)
+  PRODUCTS:      { name: 'Products',      head: ['Name', 'Category', 'Price From', 'Price To', 'Price Unit', 'Report File ID', 'Report Name', 'Active', 'Updated By', 'Updated At', 'Mines'] },
+  PRODUCT_NOTES: { name: 'Product Notes', head: ['ID', 'Time', 'User', 'Name', 'Role', 'Product', 'Note'] },
+  PRODUCT_REPORTS: { name: 'Report History', head: ['Uploaded At', 'Product', 'Report Name', 'File ID', 'Link', 'Uploaded By', 'Replaced At', 'Replaced By'] }
 };
 
 /** How a cycle is paid for. "Advance received" is always allowed; the others only for customers the Admin allows. */

@@ -21,7 +21,7 @@ function sessionGuard(){
    menu is still loading, ride on the same round trip. */
 var READ_ACTIONS = { dashboard:1, listIndents:1, getIndent:1, masters:1, history:1, pcBoard:1,
   inventory:1, transfers:1, itemRequests:1, listReminders:1, reorderList:1, stockHistory:1,
-  itemLedger:1, listUsers:1, listSections:1, telegramStatus:1, tgAdminState:1 };
+  itemLedger:1, stockOutMeta:1, scrapView:1, listUsers:1, listSections:1, telegramStatus:1, tgAdminState:1 };
 var _inflight = {};
 /* A read that has only just come back (2 s) is handed out again instead of
    asked for again. Anything that changes data, or a new data version, clears it. */
@@ -490,6 +490,8 @@ var ICON = {
   flow : '<svg viewBox="0 0 24 24"><path d="M3 7.5h13M12.5 4 16 7.5 12.5 11"/><path d="M21 16.5H8M11.5 13 8 16.5 11.5 20"/></svg>',
   cart : '<svg viewBox="0 0 24 24"><path d="M2.5 3.5h3l2.4 11.4h9.8l2-7.9H6.3"/><circle cx="9.5" cy="19.2" r="1.7"/><circle cx="17.5" cy="19.2" r="1.7"/></svg>',
   stamp: '<svg viewBox="0 0 24 24"><path d="M4 20.2h16M6.2 16.4h11.6v2.2H6.2z"/><path d="M9 16.4V12a3 3 0 0 1-3-3V6.6A2.6 2.6 0 0 1 8.6 4h6.8A2.6 2.6 0 0 1 18 6.6V9a3 3 0 0 1-3 3v4.4"/></svg>',
+  out  : '<svg viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M3 8.5V16l9 4.5V13"/><path d="M15 17h6.5M18.5 14l3 3-3 3"/></svg>',
+  scrap: '<svg viewBox="0 0 24 24"><path d="M7.5 7.2 10 3h4l1.6 2.7"/><path d="M18.6 10.4 21 14.6l-2 3.4h-3"/><path d="M8.6 18H5l-2-3.4 1.8-3"/><path d="M14.2 4.6l1.4 1.1-1.7.3M17.7 18l-1.7-1 .1 1.8M4.2 12.8l.6-1.7 1.4 1.1"/></svg>',
   swap : '<svg viewBox="0 0 24 24"><rect x="2.2" y="4.5" width="7.6" height="6.4" rx="1.6"/><rect x="14.2" y="13.1" width="7.6" height="6.4" rx="1.6"/><path d="M12.4 7.7h5.4M15.4 5.2l2.6 2.5-2.6 2.6"/><path d="M11.6 16.3H6.2M8.6 13.8 6 16.3l2.6 2.6"/></svg>'
 };
 function navFor(role){
@@ -507,6 +509,7 @@ function navFor(role){
     n.push({ id:'ledger',  label:'Item Ledger',   icon:ICON.ledger });
     n.push({ id:'movements',label:'Goods Movement',icon:ICON.flow });
     n.push({ id:'reorder', label:'Reorder List',  icon:ICON.cart });
+    n.push({ id:'scrap',   label:'Scrap',         icon:ICON.scrap });
     n.push({ id:'transfers',label:'Site Transfer', icon:ICON.swap, badge:'transfers' });
     n.push({ id:'itemreq', label:'Item Changes',  icon:ICON.stamp, badge:'itemReq' });
     n.push({ id:'history', label:'Goods History', icon:ICON.hist });
@@ -514,12 +517,21 @@ function navFor(role){
     n.push({ id:'queue',   label:'My Queue',   icon:ICON.queue, badge:'myQueue' });
     n.push({ id:'all',     label:'All Indents',icon:ICON.list });
     n.push({ id:'stock',   label:'Stock',      icon:ICON.boxes });
+    n.push({ id:'scrap',   label:'Scrap',      icon:ICON.scrap });
     n.push({ id:'reorder', label:'Reorder List',  icon:ICON.cart });
     n.push({ id:'ledger',  label:'Item Ledger',   icon:ICON.ledger });
     n.push({ id:'movements',label:'Goods Movement',icon:ICON.flow });
     n.push({ id:'transfers',label:'Site Transfer', icon:ICON.swap });
     n.push({ id:'vendors', label:'Vendors',    icon:ICON.truck });
     n.push({ id:'history', label:'History',    icon:ICON.hist });
+  } else if (role === 'STOCK_MANAGER'){
+    // added 24 Nov 2026: records goods taken without an indent; sees the stock screens
+    n = [{ id:'stockout',  label:'Stock Out',     icon:ICON.out }];
+    n.push({ id:'stock',   label:'Stock',         icon:ICON.boxes });
+    n.push({ id:'movements',label:'Goods Movement',icon:ICON.flow });
+    n.push({ id:'ledger',  label:'Item Ledger',   icon:ICON.ledger });
+    n.push({ id:'reorder', label:'Reorder List',  icon:ICON.cart });
+    n.push({ id:'scrap',   label:'Scrap',         icon:ICON.scrap });
   } else if (role === 'PC'){
     n.push({ id:'pcboard',   label:'Live Board', icon:ICON.board });
     n.push({ id:'queue',     label:'My Queue',   icon:ICON.queue, badge:'myQueue' });
@@ -532,6 +544,8 @@ function navFor(role){
     n.push({ id:'all',     label:'All Indents',icon:ICON.list });
     n.push({ id:'pcboard', label:'Live Board', icon:ICON.board });
     n.push({ id:'stock',   label:'Stock',      icon:ICON.boxes });
+    n.push({ id:'stockout',label:'Stock Out',  icon:ICON.out });
+    n.push({ id:'scrap',   label:'Scrap',      icon:ICON.scrap });
     n.push({ id:'itemreq', label:'Item Changes',  icon:ICON.stamp, badge:'itemReq' });
     n.push({ id:'reorder', label:'Reorder List',  icon:ICON.cart });
     n.push({ id:'ledger',  label:'Item Ledger',   icon:ICON.ledger });
@@ -548,6 +562,7 @@ function defaultView(){
   var r = S.user.role;
   if (r === 'PC')   return 'pcboard';
   if (r === 'USER') return 'mine';
+  if (r === 'STOCK_MANAGER') return 'stockout';
   return 'dashboard';
 }
 var NAV_OVERFLOW = [];
@@ -629,6 +644,8 @@ function viewJob(view){
     case 'history':   return viewHistory();
     case 'stock':     return viewStock();
     case 'ledger':    return viewLedger();
+    case 'stockout':  return viewStockOut();
+    case 'scrap':     return viewScrap();
     case 'movements': return viewMovements();
     case 'reorder':   return viewReorder();
     case 'itemreq':   return viewItemReq();
@@ -649,6 +666,8 @@ function viewKey(view){
     view === 'stock'   ? stockFilter :
     view === 'ledger'  ? ledgerFilter :
     view === 'movements' ? moveFilter :
+    view === 'stockout' ? stockOutFilter :
+    view === 'scrap'   ? scrapFilter :
     view === 'reorder' ? reorderFilter :
     view === 'itemreq' ? itemReqFilter :
     view === 'transfers' ? trfFilter : listState);
@@ -867,7 +886,7 @@ function indentCard(r){
         : te('Step')+' '+r.currentStageNo+'/10 · '+esc(stageName(st.name))) +'</span>'+
       '<span>'+ (closed ? (r.totalCycleMins!=='' ? te('took')+' '+fmtDur(r.totalCycleMins) : '')
         : (r.overdueMins>0 ? '<b style="color:#E11D48">'+fmtDur(r.overdueMins)+' '+te('late')+'</b>'
-                           : te('waiting')+' '+fmtDur(r.stuckMins))) +'</span></div>'+
+                           : te('left to sell')+' '+fmtDur(r.stuckMins))) +'</span></div>'+
     (r.canAct ? '<div style="margin-top:12px"><button class="btn btn-primary btn-sm btn-3d" data-act="'+esc(r.id)+'">'+te('Take action')+'</button></div>' : '')+
   '</div>';
 }
@@ -898,7 +917,7 @@ function mySite(){
   var s = String((S.user && (S.user.site || S.user.plant)) || '').toUpperCase();
   return (s && s !== 'ALL') ? s : '';
 }
-function siteIsLocked(){ return ['USER','STORE'].indexOf(S.user.role) !== -1; }
+function siteIsLocked(){ return ['USER','STORE'].indexOf(S.user.role) !== -1 || (S.user.role === 'STOCK_MANAGER' && !!mySite()); }
 
 function viewNew(){
   var sites  = (S.masters.sites || []);
@@ -1351,6 +1370,64 @@ function money(n){
    ================================================================== */
 var stockFilter   = { site:'', q:'', bands:[], section:'', range:'ALL', from:'', to:'' };
 var ledgerFilter  = { site:'', code:'', range:'MONTH', from:'', to:'' };
+var ledgerItems   = [];
+
+/* Item ledger picker: a search box with a list under it (any order of words; name, part number, section). */
+function ledgerLabel(i){ return i.name + (i.partNumber ? ' · ' + i.partNumber : ''); }
+function ledgerMatches(q, items){
+  var words = String(q || '').toLowerCase().split(/\s+/).filter(String);
+  return (items || ledgerItems).filter(function(i){
+    var hay = (i.name + ' ' + (i.partNumber || '') + ' ' + (i.section || '') + ' ' + (i.code || '')).toLowerCase();
+    return words.every(function(w){ return hay.indexOf(w) > -1; });
+  });
+}
+function ledgerMark(text, q){
+  var out = esc(text), words = String(q || '').toLowerCase().split(/\s+/).filter(function(w){ return w.length > 0; });
+  words.sort(function(a,b){ return b.length - a.length; }).forEach(function(w){
+    var re = new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig');
+    out = out.replace(re, '<mark>$1</mark>');
+  });
+  return out;
+}
+/* onPick / items (optional): the Stock Out screen reuses this picker with its own list. */
+function ledgerPickWire(inp, list, onPick, items){
+  var sel = -1, shown = [], chosen = inp.value;
+  function draw(q){
+    shown = ledgerMatches(q, items).slice(0, 100);
+    sel = shown.length ? 0 : -1;
+    var total = ledgerMatches(q, items).length;
+    list.innerHTML = shown.length
+      ? shown.map(function(i, k){
+          return '<button type="button" data-k="'+k+'" class="'+(k === sel ? 'on' : '')+'">'+
+            '<span class="nm">'+ledgerMark(i.name, q)+(i.partNumber ? ' <span class="pn">· '+ledgerMark(i.partNumber, q)+'</span>' : '')+'</span>'+
+            (i.stock !== undefined ? '<span class="sc">'+esc(qty(i.stock))+' '+esc(te(i.unit||''))+'</span>'
+              : i.section ? '<span class="sc">'+ledgerMark(i.section, q)+'</span>' : '')+'</button>';
+        }).join('') + (total > shown.length ? '<div class="more">'+esc(total - shown.length)+' '+te('more — type more to narrow')+'</div>' : '')
+      : '<div class="more">'+te('No item matches')+' “'+esc(q)+'”</div>';
+    list.hidden = false;
+  }
+  function pick(i){
+    list.hidden = true;
+    inp.value = chosen = ledgerLabel(i);
+    if (onPick) return onPick(i);
+    if (ledgerFilter.code === i.code) return;
+    ledgerFilter.code = i.code; render('ledger', { fresh:true });
+  }
+  function hilite(){ [].forEach.call(list.querySelectorAll('button'), function(b){ b.classList.toggle('on', Number(b.getAttribute('data-k')) === sel); });
+    var b = list.querySelector('button.on'); if (b && b.scrollIntoView) b.scrollIntoView({ block:'nearest' }); }
+  inp.addEventListener('focus', function(){ inp.select(); draw(inp.value === chosen ? '' : inp.value); });
+  inp.addEventListener('input', function(){ draw(inp.value); });
+  inp.addEventListener('keydown', function(e){
+    if (list.hidden && (e.key === 'ArrowDown' || e.key === 'Enter')) { draw(inp.value === chosen ? '' : inp.value); e.preventDefault(); return; }
+    if (e.key === 'ArrowDown') { if (sel < shown.length - 1) sel++; hilite(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { if (sel > 0) sel--; hilite(); e.preventDefault(); }
+    else if (e.key === 'Enter') { if (shown[sel]) pick(shown[sel]); e.preventDefault(); }
+    else if (e.key === 'Escape') { list.hidden = true; inp.value = chosen; inp.blur(); }
+  });
+  list.addEventListener('mousedown', function(e){ e.preventDefault(); });   // keep the focus in the box while clicking
+  list.addEventListener('click', function(e){ var b = e.target.closest('button[data-k]'); if (b) pick(shown[Number(b.getAttribute('data-k'))]); });
+  inp.addEventListener('blur', function(){ setTimeout(function(){ list.hidden = true; if (inp.value !== chosen) inp.value = chosen; }, 120); });
+}
 var moveFilter    = { site:'', q:'', range:'MONTH', from:'', to:'' };
 var reorderFilter = { site:'' };
 var itemReqFilter = { status:'PENDING' };
@@ -1681,11 +1758,13 @@ function viewLedger(){
     .then(function(d){
       ledgerFilter.site = d.site;
 
-      var picker = '<select class="input" id="lItem"><option value="">'+te('Choose an item…')+'</option>'+
-        d.items.map(function(i){
-          return '<option value="'+esc(i.code)+'"'+(d.item && d.item.code===i.code?' selected':'')+'>'+
-                 esc(i.name)+(i.partNumber ? ' · '+esc(i.partNumber) : '')+'</option>';
-        }).join('')+'</select>';
+      // search-as-you-type picker (24 Nov 2026): type part of the name / part number / section, pick from the list
+      ledgerItems = d.items || [];
+      var cur = d.item ? ledgerItems.filter(function(i){ return i.code === d.item.code; })[0] || d.item : null;
+      var picker = '<div class="search lpick"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+        '<input id="lItemQ" autocomplete="off" spellcheck="false" placeholder="'+te('Search an item by name or part number…')+'"'+
+        ' value="'+esc(cur ? ledgerLabel(cur) : '')+'">'+
+        '<div class="lpick-list" id="lItemList" hidden></div></div>';
 
       var bar = '<div class="toolbar">'+ sitePicker(d.sites, d.site, 'data-ledgersite') + picker +'</div>'+
         '<div class="toolbar" style="margin-top:8px">'+ rangeBar(d.presets, ledgerFilter, 'data-ledgerrange') +'</div>';
@@ -1721,7 +1800,7 @@ function viewLedger(){
               '<td>'+esc(r.byWhom)+'</td>'+
               '<td>'+(r.issuedTo ? esc(r.issuedTo) : '<span class="muted">—</span>')+'</td>'+
               '<td>'+(r.indentId ? '<button class="btn btn-ghost btn-sm" data-open="'+esc(r.indentId)+'">'+
-                      esc(r.indentId)+'</button>' : '<span class="muted">'+te('manual')+'</span>')+'</td>'+
+                      esc(r.indentId)+'</button>' : '<span class="muted">'+te('manual')+'</span>'+manualNote(r))+'</td>'+
             '</tr>';
           }).join('') +'</tbody></table></div>'
         : emptyState('📒', t('Nothing moved in this period'),
@@ -1731,6 +1810,336 @@ function viewLedger(){
           esc(d.item.name) + (d.item.partNumber ? ' · ' + esc(d.item.partNumber) : '') +
           ' · ' + esc(d.site) + ' · ' + esc(rangeNote(d.range))) +
         bar + head + body;
+  });
+}
+
+/* ==================================================================
+   Stock out — the stock manager records goods taken without an indent
+   (added 24 Nov 2026). Saved as a MANUAL_OUT ledger line dated the day
+   the goods were taken, so it shows in Goods Movement and the Item Ledger.
+   ================================================================== */
+var stockOutFilter = { site:'' };
+var soItems = [], soPicked = null;
+function soMinDate(today, days){
+  var p = String(today || '').split('-');
+  if (p.length !== 3) return '';
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) - (Number(days) || 31) * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+function viewStockOut(){
+  return api('stockOutMeta', { site: stockOutFilter.site || mySite() }).then(function(d){
+    stockOutFilter.site = d.site;
+    soItems = d.items || [];
+    soPicked = null;
+    var bar = d.sites.length > 1 ? '<div class="toolbar">'+sitePicker(d.sites, d.site, 'data-stockoutsite')+'</div>' : '';
+
+    var form = '<div class="card" style="margin-top:12px">'+
+      '<div class="section-title" style="margin-top:0">'+te('Record goods taken without an indent')+'</div>'+
+      '<label class="field"><span class="field-label">'+te('Item *')+'</span>'+
+        '<div class="search lpick" style="width:100%"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+          '<input id="soItemQ" autocomplete="off" spellcheck="false" placeholder="'+te('Search an item by name or part number…')+'">'+
+          '<div class="lpick-list" id="soItemList" hidden></div></div>'+
+        '<span class="muted" id="soShelf"></span></label>'+
+      '<div class="row two">'+
+        '<label class="field"><span class="field-label">'+te('Quantity taken *')+'</span>'+
+          '<input class="input" id="soQty" inputmode="decimal" placeholder="0"></label>'+
+        '<label class="field"><span class="field-label">'+te('Date it was taken *')+'</span>'+
+          '<input class="input" id="soDate" type="date" value="'+esc(d.today)+'" max="'+esc(d.today)+'" min="'+esc(soMinDate(d.today, d.maxDays))+'"></label>'+
+      '</div>'+
+      '<label class="field"><span class="field-label">'+te('Taken by *')+'</span>'+
+        '<input class="input" id="soWho" list="soPeople" autocomplete="off" placeholder="'+te('Name of the person who took it')+'">'+
+        '<datalist id="soPeople">'+(d.people || []).map(function(n){ return '<option value="'+esc(n)+'">'; }).join('')+'</datalist></label>'+
+      '<label class="field"><span class="field-label">'+te('Reason / where it was used')+'</span>'+
+        '<textarea class="input" id="soWhy" placeholder="'+te('e.g. breakdown at the crusher, indent was not raised')+'"></textarea></label>'+
+      '<button class="btn btn-primary btn-3d btn-block" id="soGo">'+te('Take out of stock')+'</button>'+
+    '</div>';
+
+    var rows = d.recent || [];
+    var list = rows.length
+      ? '<div class="tablewrap" style="margin-top:12px"><table><thead><tr>'+
+          '<th>'+te('Date taken')+'</th><th>'+te('Item')+'</th><th>'+te('Out')+'</th>'+
+          '<th>'+te('Taken by')+'</th><th>'+te('Written by')+'</th><th></th>'+
+        '</tr></thead><tbody>'+
+        rows.map(function(r){
+          return '<tr'+(r.undone ? ' class="checkpoint"' : '')+'>'+
+            '<td>'+esc(r.dayLabel)+'</td>'+
+            '<td><b>'+esc(r.item)+'</b>'+(r.partNumber ? ' <span class="muted">· '+esc(r.partNumber)+'</span>' : '')+
+              '<div class="muted" style="font-size:12px;white-space:normal">'+esc(r.remarks)+'</div></td>'+
+            '<td class="neg">−'+qty(r.qty)+'</td>'+
+            '<td>'+esc(r.takenBy)+'</td>'+
+            '<td>'+esc(r.byWhom)+'</td>'+
+            '<td>'+(r.undone ? '<span class="pill h-CLOSED">'+te('undone')+'</span>'
+                   : r.canUndo ? '<button class="btn btn-ghost btn-sm" data-soundo="'+esc(r.id)+'">'+te('Undo')+'</button>' : '')+'</td>'+
+          '</tr>';
+        }).join('')+'</tbody></table></div>'
+      : emptyState('📦', t('No manual stock outs yet'), t('Goods taken without an indent will be listed here.'));
+
+    return pageHead(t('Stock out'),
+        esc(d.site)+' · '+te('Goods taken without an indent. It comes off the shelf and shows in Goods Movement and the Item Ledger.')) +
+      bar + form +
+      '<div class="section-title" style="margin-top:18px">'+te('Recent manual stock outs')+'</div>' + list;
+  });
+}
+function wireStockOut(root){
+  on(root, '[data-stockoutsite]', 'click', function(e,t){
+    stockOutFilter.site = t.getAttribute('data-stockoutsite');
+    render('stockout', { fresh:true });
+  });
+  var q = root.querySelector('#soItemQ'), shelf = root.querySelector('#soShelf');
+  if (q) ledgerPickWire(q, root.querySelector('#soItemList'), function(i){
+    soPicked = i;
+    shelf.innerHTML = te('On the shelf')+': <b>'+esc(qty(i.stock))+' '+esc(te(i.unit||''))+'</b>';
+  }, soItems);
+  var go = root.querySelector('#soGo');
+  if (go) go.addEventListener('click', function(){
+    var n = Number(String(root.querySelector('#soQty').value).trim());
+    var who = root.querySelector('#soWho').value.trim(), day = root.querySelector('#soDate').value;
+    if (!soPicked) return toast(t('Pick the item from the list.'), 'err');
+    if (!(n > 0)) return toast(t('Enter how many were taken (more than 0).'), 'err');
+    if (n > Number(soPicked.stock)) return toast(t('Only')+' '+qty(soPicked.stock)+' '+te(soPicked.unit||'')+' '+t('are on the shelf.'), 'err');
+    if (!day) return toast(t('Enter the date the goods were taken.'), 'err');
+    if (!who) return toast(t('Write who took the goods.'), 'err');
+    busy(true);
+    api('stockOut', { site: stockOutFilter.site, code: soPicked.code, qty: n, date: day, takenBy: who,
+                      reason: root.querySelector('#soWhy').value.trim() })
+      .then(function(r){
+        busy(false);
+        toast(qty(r.qty)+' '+te(r.unit||'')+' '+t('taken out')+' · '+r.item+' · '+t('left on the shelf')+': '+qty(r.balance), 'ok');
+        invalidateViews();
+        render('stockout', { fresh:true });
+      }).catch(function(e){ busy(false); toast(e.message, 'err'); });
+  });
+  on(root, '[data-soundo]', 'click', function(e,t){
+    var id = t.getAttribute('data-soundo');
+    promptDialog(t('Undo this stock out?'), t('The quantity goes back on the shelf. Both lines stay on the record.'),
+      t('Why is it being undone? *'), function(v){
+        return api('stockOutUndo', { txnId: id, reason: String(v || '').trim() }).then(function(){
+          toast(t('Undone — the goods are back on the shelf'), 'ok');
+          invalidateViews();
+          render('stockout', { fresh:true });
+        });
+      });
+  });
+}
+
+/* ==================================================================
+   Scrap (added 28 Nov 2026) — items on the scrap list collect the same
+   quantity as scrap every time they are issued; purchase sells it.
+   Worked out on the server from the stock ledger (15_Scrap.gs).
+   ================================================================== */
+var scrapFilter = { site:'', month:'' };
+var SCRAP = null;
+function scrapMonthShift(m, by){
+  var p = String(m || '').split('-');
+  var d = new Date(+p[0], (+p[1] - 1) + by, 1);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+}
+function viewScrap(){
+  return api('scrapView', { site: scrapFilter.site || mySite(), month: scrapFilter.month }).then(function(d){
+    SCRAP = d;
+    scrapFilter.site = d.site; scrapFilter.month = d.month;
+    var future = d.month >= d.thisMonth;
+    var bar = '<div class="toolbar">'+ sitePicker(d.sites, d.site, 'data-scrapsite') +
+      '<div class="seg scrap-month">'+
+        '<button data-scrapmonth="'+esc(scrapMonthShift(d.month, -1))+'" aria-label="'+te('Previous month')+'">‹</button>'+
+        '<button class="on" data-scrapmonthpick>'+esc(d.monthLabel)+'</button>'+
+        '<button data-scrapmonth="'+esc(scrapMonthShift(d.month, 1))+'"'+(future ? ' disabled' : '')+' aria-label="'+te('Next month')+'">›</button>'+
+      '</div>'+
+      (d.canList ? '<button class="btn btn-primary btn-sm btn-3d" id="scrapAdd">+ '+te('Add item to scrap')+'</button>' : '')+
+    '</div>';
+
+    var T = d.totals;
+    var tiles = '<div class="grid stats">'+
+      ['s-amber|'+qty(T.waiting)+'|'+t('Waiting to be sold')+(T.waitingItems ? ' · '+T.waitingItems+' '+t(T.waitingItems === 1 ? 'item' : 'items') : ''),
+       's-sky|'+qty(T.added)+'|'+t('Added to scrap')+' · '+d.monthLabel,
+       's-emerald|'+qty(T.sold)+'|'+t('Sold')+' · '+d.monthLabel,
+       's-indigo|'+(T.amount ? money(T.amount) : '₹0')+'|'+qty(T.kg)+' '+t('kg sold')+' · '+d.monthLabel].map(function(s){
+        var x = s.split('|');
+        return '<div class="stat '+x[0]+'"><div class="n">'+esc(x[1])+'</div><div class="l">'+esc(x[2])+'</div></div>';
+      }).join('')+'</div>';
+
+    var cards = d.items.length ? '<div class="scrap-grid">'+ d.items.map(function(it){
+      var u = esc(te(it.unit || ''));
+      return '<div class="card scrap-card'+(it.active ? '' : ' off')+'">'+
+        '<div class="sc-top"><div class="sc-name"><b>'+esc(it.name)+'</b>'+(it.partNumber ? ' <span class="muted">· '+esc(it.partNumber)+'</span>' : '')+
+          (it.active ? '' : '<div><span class="pill h-CLOSED">'+te('off the scrap list')+'</span></div>')+'</div>'+
+          '<div class="sc-now'+(it.now > 0 ? ' has' : '')+'"><span>'+esc(qty(it.now))+'</span> '+u+'<div class="muted">'+te('left to sell')+'</div></div></div>'+
+        '<div class="sc-figs">'+
+          '<div><span class="muted">'+te('Start of month')+'</span><b>'+esc(qty(it.start))+'</b></div>'+
+          '<div><span class="muted">'+te('Issued → scrap')+'</span>'+(it.added ? '<b class="pos">+'+esc(qty(it.added))+'</b>' : '<b>0</b>')+'</div>'+
+          '<div><span class="muted">'+te('Sold')+'</span>'+(it.sold ? '<b class="neg">−'+esc(qty(it.sold))+'</b>' : '<b>0</b>')+'</div>'+
+          '<div><span class="muted">'+te('End of month')+'</span><b>'+esc(qty(it.end))+'</b></div>'+
+        '</div>'+
+        (it.opening ? '<div class="muted sc-note">'+te('Includes old scrap entered when it was put on the list')+': '+esc(qty(it.opening))+'</div>' : '')+
+        (it.sold ? '<div class="muted sc-note">'+te('Sold this month')+': '+esc(qty(it.soldKg))+' '+te('kg')+' · '+esc(money(it.soldAmount))+'</div>' : '')+
+        ((d.canSell && it.now > 0) || it.canStop ? '<div class="sc-act">'+
+          (d.canSell && it.now > 0 ? '<button class="btn btn-primary btn-sm btn-3d" data-scrapsell="'+esc(it.code)+'">'+te('Sell scrap')+'</button>' : '')+
+          (it.canStop ? '<button class="btn btn-ghost btn-sm" data-scrapstop="'+esc(it.code)+'">'+te('Take off the list')+'</button>' : '')+
+        '</div>' : '')+
+      '</div>';
+    }).join('') +'</div>'
+    : emptyState('♻️', t('No items on the scrap list yet'),
+        d.canList ? t('Add an item from the stock list. Every time it is issued, the same quantity is added here as scrap.')
+                  : t('Items the store adds to the scrap list will show here.'));
+
+    var sales = d.sales.length
+      ? '<div class="tablewrap scrap-wrap"><table class="scrap-sales"><thead><tr>'+
+          '<th>'+te('Date')+'</th><th>'+te('Item')+'</th><th>'+te('Qty sold')+'</th><th>'+te('Total kg')+'</th>'+
+          '<th>'+te('Amount')+'</th><th>'+te('₹ / kg')+'</th><th>'+te('Sold to')+'</th><th>'+te('Entered by')+'</th><th>'+te('Photos')+'</th><th></th>'+
+        '</tr></thead><tbody>'+
+        d.sales.map(function(s){
+          return '<tr'+(s.cancelled ? ' class="checkpoint"' : '')+'>'+
+            '<td data-l="'+te('Date')+'">'+esc(s.dayLabel)+'</td>'+
+            '<td data-l="'+te('Item')+'"><div><b>'+esc(s.item)+'</b>'+(s.remarks ? '<div class="muted" style="font-size:12px;white-space:normal">'+esc(s.remarks)+'</div>' : '')+
+              (s.cancelled ? '<div class="muted" style="font-size:12px;white-space:normal">'+te('Cancelled')+' · '+esc(s.cancelledBy)+': '+esc(s.cancelReason)+'</div>' : '')+'</div></td>'+
+            '<td data-l="'+te('Qty sold')+'">'+esc(qty(s.qty))+' '+esc(te(s.unit||''))+'</td>'+
+            '<td data-l="'+te('Total kg')+'">'+esc(qty(s.kg))+'</td>'+
+            '<td data-l="'+te('Amount')+'"><b>'+esc(money(s.amount))+'</b></td>'+
+            '<td data-l="'+te('₹ / kg')+'">'+(s.perKg ? '₹'+esc(qty(s.perKg)) : '—')+'</td>'+
+            '<td data-l="'+te('Sold to')+'">'+esc(s.soldTo || '—')+'</td>'+
+            '<td data-l="'+te('Entered by')+'">'+esc(s.by)+'</td>'+
+            '<td data-l="'+te('Photos')+'">'+(s.photos.length ? '<div>'+s.photos.map(function(u, k){
+                return '<a class="scrap-ph" href="'+esc(u)+'" target="_blank" rel="noopener">📷 '+(k + 1)+'</a>';
+              }).join(' ')+'</div>' : '<span class="muted">—</span>')+'</td>'+
+            '<td class="ract">'+(s.cancelled ? '<span class="pill h-CLOSED">'+te('cancelled')+'</span>'
+                   : s.canCancel ? '<button class="btn btn-ghost btn-sm" data-scrapcancel="'+esc(s.id)+'">'+te('Cancel sale')+'</button>' : '')+'</td>'+
+          '</tr>';
+        }).join('')+'</tbody></table></div>'
+      : emptyState('🧾', t('No scrap sold in')+' '+d.monthLabel, d.canSell ? t('Press “Sell scrap” on an item to enter a sale.') : '');
+
+    return pageHead(t('Scrap'),
+        d.site+' · '+t('Every issue of an item on this list adds the same quantity as scrap. Purchase sells it.')) +
+      bar + tiles +
+      '<div class="section-title">'+te('Scrap items')+'</div>' + cards +
+      '<div class="section-title" style="margin-top:18px">'+te('Scrap sold')+' · '+esc(d.monthLabel)+'</div>' + sales;
+  });
+}
+function wireScrap(root){
+  on(root, '[data-scrapsite]', 'click', function(e,t){ scrapFilter.site = t.getAttribute('data-scrapsite'); render('scrap', { fresh:true }); });
+  on(root, '[data-scrapmonth]', 'click', function(e,t){ if (t.disabled) return; scrapFilter.month = t.getAttribute('data-scrapmonth'); render('scrap', { fresh:true }); });
+  on(root, '[data-scrapmonthpick]', 'click', function(){
+    var c = showModal('<h3 class="modal-title">'+te('Pick a month')+'</h3>'+
+      '<label class="field"><span class="field-label">'+te('Month')+'</span>'+
+      '<input class="input" type="month" id="scrapM" value="'+esc(scrapFilter.month)+'" max="'+esc(SCRAP ? SCRAP.thisMonth : '')+'"></label>'+
+      '<div class="modal-actions"><button class="btn btn-ghost" data-close="modal">'+te('Cancel')+'</button>'+
+      '<button class="btn btn-primary btn-3d" id="scrapMGo">'+te('Show')+'</button></div>');
+    c.querySelector('#scrapMGo').addEventListener('click', function(){
+      var v = c.querySelector('#scrapM').value;
+      if (!/^\d{4}-\d{2}$/.test(v)) return toast(t('Pick a month.'), 'err');
+      closeOverlay('modal'); scrapFilter.month = v; render('scrap', { fresh:true });
+    });
+  });
+  var add = root.querySelector('#scrapAdd');
+  if (add) add.addEventListener('click', scrapAddDialog);
+  on(root, '[data-scrapsell]', 'click', function(e,t){ scrapSellDialog(t.getAttribute('data-scrapsell')); });
+  on(root, '[data-scrapstop]', 'click', function(e,t){
+    var code = t.getAttribute('data-scrapstop');
+    var it = (SCRAP.items || []).filter(function(i){ return i.code === code; })[0] || {};
+    promptDialog(t('Take it off the scrap list?'),
+      (it.name || '')+' — '+t('new issues stop adding scrap. What is already waiting stays until it is sold.'),
+      t('Why? (optional)'), function(v){
+        return api('scrapStop', { site: scrapFilter.site, code: code, reason: String(v || '').trim() }).then(function(){
+          toast(t('Taken off the scrap list'), 'ok'); invalidateViews(); render('scrap', { fresh:true });
+        });
+      });
+  });
+  on(root, '[data-scrapcancel]', 'click', function(e,t){
+    var id = t.getAttribute('data-scrapcancel');
+    promptDialog(t('Cancel this sale?'), t('Its quantity goes back to waiting. The sale stays on the record as cancelled.'),
+      t('Why is it being cancelled? *'), function(v){
+        if (!String(v || '').trim()) return Promise.reject(new Error(t('Say why the sale is being cancelled.')));
+        return api('scrapCancel', { id: id, reason: String(v).trim() }).then(function(){
+          toast(t('Sale cancelled'), 'ok'); invalidateViews(); render('scrap', { fresh:true });
+        });
+      });
+  });
+}
+function scrapAddDialog(){
+  var d = SCRAP, picked = null;
+  var c = showModal('<h3 class="modal-title">'+te('Add item to scrap')+'</h3>'+
+    '<p class="modal-sub">'+esc(d.site)+' · '+te('From now on, every issue of this item adds the same quantity as scrap.')+'</p>'+
+    '<label class="field"><span class="field-label">'+te('Item *')+'</span>'+
+      '<div class="search lpick" style="width:100%"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+        '<input id="scItemQ" autocomplete="off" spellcheck="false" placeholder="'+te('Search an item by name or part number…')+'">'+
+        '<div class="lpick-list" id="scItemList" hidden></div></div></label>'+
+    '<label class="field"><span class="field-label">'+te('Old scrap already lying there (optional)')+'</span>'+
+      '<input class="input" id="scOpen" inputmode="decimal" placeholder="0"></label>'+
+    '<label class="field"><span class="field-label">'+te('Remarks')+'</span>'+
+      '<input class="input" id="scNote" placeholder="'+te('e.g. old tyres go to the scrap dealer')+'"></label>'+
+    '<div class="modal-actions"><button class="btn btn-ghost" data-close="modal">'+te('Cancel')+'</button>'+
+    '<button class="btn btn-primary btn-3d" id="scGo">'+te('Add to scrap')+'</button></div>');
+  ledgerPickWire(c.querySelector('#scItemQ'), c.querySelector('#scItemList'), function(i){ picked = i; }, d.pick || []);
+  c.querySelector('#scGo').addEventListener('click', function(){
+    if (!picked) return toast(t('Pick the item from the list.'), 'err');
+    var o = String(c.querySelector('#scOpen').value).trim();
+    if (o !== '' && !(Number(o) >= 0)) return toast(t('Old scrap must be 0 or more.'), 'err');
+    busy(true);
+    api('scrapAdd', { site: d.site, code: picked.code, opening: o, remarks: c.querySelector('#scNote').value.trim() })
+      .then(function(r){
+        busy(false); closeOverlay('modal');
+        toast(r.item+' '+t('is on the scrap list'), 'ok'); invalidateViews(); render('scrap', { fresh:true });
+      }).catch(function(e){ busy(false); toast(e.message, 'err'); });
+  });
+}
+function scrapSellDialog(code){
+  var d = SCRAP;
+  var it = (d.items || []).filter(function(i){ return i.code === code; })[0];
+  if (!it) return;
+  clearPhotos();
+  var u = te(it.unit || '');
+  var c = showModal('<h3 class="modal-title">'+te('Sell scrap')+'</h3>'+
+    '<p class="modal-sub">'+esc(it.name)+' · '+esc(d.site)+' · '+te('left to sell')+': <b>'+esc(qty(it.now))+' '+u+'</b></p>'+
+    '<div class="row two">'+
+      '<label class="field"><span class="field-label">'+te('Quantity sold *')+' ('+u+')</span>'+
+        '<input class="input" id="ssQty" inputmode="decimal" placeholder="0"></label>'+
+      '<label class="field"><span class="field-label">'+te('Date sold *')+'</span>'+
+        '<input class="input" id="ssDate" type="date" value="'+esc(d.today)+'" max="'+esc(d.today)+'"></label>'+
+    '</div>'+
+    '<div class="row two">'+
+      '<label class="field"><span class="field-label">'+te('Total kg *')+'</span>'+
+        '<input class="input" id="ssKg" inputmode="decimal" placeholder="0"></label>'+
+      '<label class="field"><span class="field-label">'+te('Total amount (₹) *')+'</span>'+
+        '<input class="input" id="ssAmt" inputmode="decimal" placeholder="0"></label>'+
+    '</div>'+
+    '<div class="muted" id="ssRate" style="margin:-4px 0 10px"></div>'+
+    '<label class="field"><span class="field-label">'+te('Sold to')+'</span>'+
+      '<input class="input" id="ssTo" placeholder="'+te('Scrap dealer / buyer name')+'"></label>'+
+    '<div class="section-title" style="margin-top:6px">'+te('Photos (optional)')+'</div>'+
+    '<div class="row three">'+
+      photoField('scr1', '📷 '+t('Photo 1'), t('e.g. the weighbridge slip'))+
+      photoField('scr2', '📷 '+t('Photo 2'), t('e.g. the scrap loaded'))+
+      photoField('scr3', '📷 '+t('Photo 3'), t('e.g. the bill'))+
+    '</div>'+
+    '<label class="field"><span class="field-label">'+te('Remarks')+'</span>'+
+      '<input class="input" id="ssNote"></label>'+
+    '<div class="modal-actions"><button class="btn btn-ghost" data-close="modal">'+te('Cancel')+'</button>'+
+    '<button class="btn btn-primary btn-3d" id="ssGo">'+te('Save sale')+'</button></div>');
+  wirePhotos(c);
+  var kg = c.querySelector('#ssKg'), amt = c.querySelector('#ssAmt'), rate = c.querySelector('#ssRate');
+  function showRate(){
+    var k = Number(kg.value), a = Number(amt.value);
+    rate.textContent = k > 0 && a > 0 ? t('Rate') + ': ₹' + qty(a / k) + ' / ' + t('kg') : '';
+  }
+  kg.addEventListener('input', showRate); amt.addEventListener('input', showRate);
+  c.querySelector('#ssGo').addEventListener('click', function(){
+    var n = Number(String(c.querySelector('#ssQty').value).trim()), k = Number(kg.value), a = Number(amt.value);
+    var day = c.querySelector('#ssDate').value;
+    if (!(n > 0)) return toast(t('Enter the quantity sold (more than 0).'), 'err');
+    if (n > Number(it.now)) return toast(t('Only')+' '+qty(it.now)+' '+te(it.unit || '')+' '+t('is waiting to be sold.'), 'err');
+    if (!(k > 0)) return toast(t('Enter the total weight in kg (more than 0).'), 'err');
+    if (!(a > 0)) return toast(t('Enter the total amount received (more than 0).'), 'err');
+    if (!day) return toast(t('Enter the date it was sold.'), 'err');
+    busy(true);
+    api('scrapSell', { site: d.site, code: code, qty: n, kg: k, amount: a, date: day,
+                       soldTo: c.querySelector('#ssTo').value.trim(), remarks: c.querySelector('#ssNote').value.trim(),
+                       photos: ['scr1','scr2','scr3'].map(photo).filter(Boolean) })
+      .then(function(r){
+        busy(false); closeOverlay('modal'); clearPhotos();
+        var lost = r.photos < r.photosAsked;
+        toast(qty(r.qty)+' '+te(r.unit||'')+' '+t('sold')+' · '+money(r.amount)+(lost ? ' · '+t('a photo did not upload') : ''), lost ? 'err' : 'ok');
+        scrapFilter.month = String(day).slice(0, 7);
+        invalidateViews(); render('scrap', { fresh:true });
+      }).catch(function(e){ busy(false); toast(e.message, 'err'); });
   });
 }
 
@@ -1778,7 +2187,7 @@ function viewMovements(){
               '<td>'+esc(r.byWhom)+'</td>'+
               '<td>'+(r.issuedTo ? esc(r.issuedTo) : '<span class="muted">—</span>')+'</td>'+
               '<td>'+(r.indentId ? '<button class="btn btn-ghost btn-sm" data-open="'+esc(r.indentId)+'">'+
-                      esc(r.indentId)+'</button>' : '<span class="muted">'+te('manual')+'</span>')+'</td>'+
+                      esc(r.indentId)+'</button>' : '<span class="muted">'+te('manual')+'</span>'+manualNote(r))+'</td>'+
             '</tr>';
           }).join('') +'</tbody></table></div>'
         : emptyState('🚚', t('Nothing moved in this period'),
@@ -1798,6 +2207,12 @@ function viewMovements(){
   });
 }
 
+/** A manual stock out / undo carries its reason in the remarks: shown under "manual". */
+function manualNote(r){
+  if (!/^MANUAL_OUT/.test(r.type || '') || !r.remarks) return '';
+  return '<div class="muted" style="font-size:12px;max-width:260px;white-space:normal">'+esc(r.remarks)+'</div>';
+}
+
 /** The plain-English name for a stock transaction type. */
 function txnLabel(k){
   var m = {
@@ -1810,6 +2225,10 @@ function txnLabel(k){
     TAKEN_BY_REQUESTER: 'Taken by the requester',
     RETURNED_TO_STOCK : 'Left on the shelf',
     MANUAL_ADJUSTMENT : 'Manual correction',
+    MANUAL_OUT        : 'Manual stock out',
+    MANUAL_OUT_UNDO   : 'Manual stock out undone',
+    TRANSFER_OUT      : 'Sent to another site',
+    TRANSFER_IN       : 'Received from another site',
     RECONCILE         : 'Reconciled'
   };
   return t(m[k] || k || '—');
@@ -2792,11 +3211,11 @@ function wire(view, root){
       ledgerFilter.code = '';                  // item codes do not cross sites
       render('ledger', { fresh:true });
     });
-    var li = root.querySelector('#lItem');
-    if (li) li.addEventListener('change', function(){
-      ledgerFilter.code = li.value; render('ledger', { fresh:true });
-    });
+    var lq = root.querySelector('#lItemQ');
+    if (lq) ledgerPickWire(lq, root.querySelector('#lItemList'));
   }
+  if (view === 'stockout') wireStockOut(root);
+  if (view === 'scrap') wireScrap(root);
   if (view === 'movements'){
     on(root, '[data-movesite]', 'click', function(e,t){
       moveFilter.site = t.getAttribute('data-movesite');
@@ -3222,6 +3641,7 @@ function drawerHtml(d){
     '</div>'+
     '<div class="drawer-body">'+
       (i.canAct ? '<div id="actionPanel">'+actionPanel(d)+'</div>' : '')+
+      (i.canEditQuotes && !i.canAct ? quoteEditCard(d) : '')+
       detailsCard(d)+
       '<div class="section-title">'+te('Every step, with its timing')+'</div>'+
       '<div class="steps">'+ d.timeline.map(stepHtml).join('') +'</div>'+
@@ -3404,6 +3824,100 @@ function quoteHtml(q, selectable){
   '</div>';
 }
 
+/* ---- Editing quotations while the admin has not decided (server: editQuotes_) ----
+   The purchase team sees this on an indent waiting for approval: change prices,
+   add a vendor, drop one. Approving locks it. */
+function quoteEditCard(d){
+  var pend = d.quotes.filter(function(q){ return q.status === 'PENDING'; });
+  return '<div class="card" id="qEditCard" style="border:2px solid #0EA5E9;background:linear-gradient(180deg,#F0F9FF,#fff)">'+
+    '<div class="section-title" style="margin:0 0 6px;color:#0369A1">'+te('Waiting for the admin to approve')+'</div>'+
+    '<p class="muted" style="margin:0 0 12px">'+
+      te('Until a quotation is approved you can still change prices, add vendors or remove one.')+'</p>'+
+    '<div class="grid" style="gap:9px;margin-bottom:12px">'+pend.map(function(q){ return quoteHtml(q,false); }).join('')+'</div>'+
+    '<button class="btn btn-sky btn-3d" type="button" data-qedit="1">✏️ '+te('Edit quotations')+'</button>'+
+  '</div>';
+}
+function quoteEditRow(q, n){
+  q = q || {};
+  // quantity and remarks are not on this form: carried through untouched
+  return '<div class="card qe-row" style="padding:14px;margin-bottom:11px" data-qid="'+esc(q.id||'')+'"'+
+    ' data-qty="'+esc(q.quantity||'')+'" data-rem="'+esc(q.remarks||'')+'">'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 10px">'+
+      '<div class="section-title qe-n" style="margin:0">'+te('Quotation')+' '+n+(q.id ? '' : ' · '+te('new'))+'</div>'+
+      '<button class="btn btn-ghost btn-sm" type="button" data-qdel="1" title="'+te('Remove this vendor')+'">✕ '+te('Remove')+'</button></div>'+
+    '<div class="row two">'+
+      '<label class="field"><span class="field-label">'+te('Vendor *')+'</span>'+
+        '<input class="input qv" list="qeVlist" value="'+esc(q.vendor||'')+'" placeholder="'+te('Vendor name')+'"></label>'+
+      '<label class="field"><span class="field-label">'+te('Total amount *')+'</span>'+
+        '<input class="input qt" type="number" min="0" step="0.01" value="'+esc(q.totalAmount!=null?String(q.totalAmount):'')+'"></label></div>'+
+    '<div class="row three">'+
+      '<label class="field"><span class="field-label">'+te('Brand')+'</span><input class="input qb" value="'+esc(q.brand||'')+'"></label>'+
+      '<label class="field"><span class="field-label">'+te('Rate / unit')+'</span><input class="input qp" type="number" min="0" step="0.01" value="'+esc(q.pricePerUnit?String(q.pricePerUnit):'')+'"></label>'+
+      '<label class="field"><span class="field-label">'+te('Delivery days')+'</span><input class="input qd" type="number" min="0" value="'+esc(q.deliveryDays||'')+'"></label></div>'+
+  '</div>';
+}
+function openQuoteEditor(root, d){
+  var card = root.querySelector('#qEditCard'); if (!card) return;
+  var pend = d.quotes.filter(function(q){ return q.status === 'PENDING'; });
+  var MAXQ = Number(S.masters && S.masters.maxQuotes) || 5;
+  var direct = String(d.indent.purchaseMode || '').toUpperCase() === 'DIRECT';
+  card.innerHTML =
+    '<div class="section-title" style="margin:0 0 10px;color:#0369A1">✏️ '+te('Edit quotations')+'</div>'+
+    '<datalist id="qeVlist">'+(S.masters.vendors||[]).map(function(v){ return '<option value="'+esc(v.name)+'">'; }).join('')+'</datalist>'+
+    '<div id="qeRows">'+pend.map(function(q, i){ return quoteEditRow(q, i + 1); }).join('')+'</div>'+
+    (direct ? '' : '<button class="btn btn-ghost btn-sm" type="button" id="qeAdd">+ '+te('Add another vendor')+'</button>')+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
+      '<button class="btn btn-sky btn-3d" type="button" id="qeSave">'+te('Save changes')+'</button>'+
+      '<button class="btn btn-ghost" type="button" id="qeCancel">'+te('Cancel')+'</button></div>';
+  var rows = card.querySelector('#qeRows');
+  function renumber(){
+    rows.querySelectorAll('.qe-row').forEach(function(r, i){
+      var n = r.querySelector('.qe-n');
+      n.textContent = t('Quotation') + ' ' + (i + 1) + (r.getAttribute('data-qid') ? '' : ' · ' + t('new'));
+    });
+    var add = card.querySelector('#qeAdd');
+    if (add) add.style.display = rows.querySelectorAll('.qe-row').length >= MAXQ ? 'none' : '';
+  }
+  on(card, '[data-qdel]', 'click', function(e, b){
+    if (rows.querySelectorAll('.qe-row').length <= 1){ toast(t('Keep at least one quotation.'),'warn'); return; }
+    b.closest('.qe-row').remove(); renumber();
+  });
+  var add = card.querySelector('#qeAdd');
+  if (add) add.addEventListener('click', function(){
+    if (rows.querySelectorAll('.qe-row').length >= MAXQ){ toast(t('Five quotations is the maximum'),'warn'); return; }
+    rows.appendChild(h(quoteEditRow(null, rows.querySelectorAll('.qe-row').length + 1)));
+    renumber();
+    var last = rows.lastElementChild; if (last) last.querySelector('.qv').focus();
+  });
+  card.querySelector('#qeCancel').addEventListener('click', function(){ card.outerHTML = quoteEditCard(d); wireQuoteEdit(root, d); });
+  card.querySelector('#qeSave').addEventListener('click', function(){
+    var quotes = [];
+    try {
+      rows.querySelectorAll('.qe-row').forEach(function(r, i){
+        var v = r.querySelector('.qv').value.trim(), tot = r.querySelector('.qt').value;
+        if (!v) throw new Error(t('Quotation') + ' ' + (i + 1) + ': ' + t('enter the vendor.'));
+        if (!(Number(tot) > 0)) throw new Error(t('Quotation') + ' ' + (i + 1) + ': ' + t('enter the total amount.'));
+        quotes.push({ id: r.getAttribute('data-qid') || '', vendorName: v, totalAmount: tot,
+                      brand: r.querySelector('.qb').value, pricePerUnit: r.querySelector('.qp').value,
+                      deliveryDays: r.querySelector('.qd').value,
+                      quantity: r.getAttribute('data-qty') || '', remarks: r.getAttribute('data-rem') || '' });
+      });
+    } catch (err){ toast(err.message,'warn'); return; }
+    busy(true);
+    api('editQuotes', { indentId: d.indent.id, quotes: quotes }).then(function(r){
+      busy(false);
+      toast(r && r.changed ? t('Quotations updated') : t('Nothing changed'), 'ok');
+      invalidateViews();
+      openIndent(d.indent.id, true);
+    }).catch(function(e){ busy(false); toast(e.message,'err'); });
+  });
+  renumber();
+}
+function wireQuoteEdit(root, d){
+  var b = root.querySelector('[data-qedit]');
+  if (b) b.addEventListener('click', function(){ openQuoteEditor(root, d); });
+}
+
 function followupHtml(f){
   return '<div class="card" style="border-left:5px solid #8B5CF6">'+
     '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'+
@@ -3537,8 +4051,27 @@ function actionPanel(d){
     var capped = ceil > 0 && want > ceil;
     var shut = capped
       ? ' disabled title="'+te('Over the maximum order quantity for this item')+'"' : '';
+    var sb = i.sentBack;
 
+    /* Purchase may correct the name of an item nobody keeps yet — the
+       supplier often calls it something else. A listed item's name is the
+       key its stock is filed under, so for those the button is not shown. */
+    var unlisted = !(i.stockNow && i.stockNow.known);
     return head +
+    (unlisted
+      ? '<div class="shelf-read new" style="margin-bottom:10px">⚠ '+
+          te('This item is not on the stock list. If the supplier knows it by another name, correct it before ordering.')+
+          '<div class="toolbar" style="margin:8px 0 0">'+
+            '<button class="btn btn-ghost btn-sm" data-relabel="'+esc(i.id)+'">'+te('Correct the name')+'</button></div>'+
+        '</div>'
+      : '')+
+    (sb
+      ? '<div class="route-note hub" id="sentBackNote">↩️ <b>'+te('Sent back by')+' '+esc(sb.by || te('the admin'))+'</b>'+
+          (sb.at ? ' · '+fmtDT(sb.at) : '')+
+          (sb.reason ? '<div style="margin-top:6px;font-weight:700">“'+esc(sb.reason)+'”</div>' : '')+
+          '<div class="muted" style="margin-top:6px">'+te('The quotations that came back are filled in below — change what is needed and send them again.')+'</div>'+
+        '</div>'
+      : '')+
     (capped
       ? '<div class="route-note hub" id="capNote">🔒 <b>'+
           te('This indent is over the item\'s maximum order quantity.')+'</b> '+
@@ -3776,7 +4309,9 @@ function relabelDialog(ind){
   var c = showModal('<h3 class="modal-title">'+te('Correct the item name')+'</h3>'+
     '<p class="modal-sub">'+esc(ind.id)+' · '+esc(ind.site||'')+'</p>'+
     '<p class="muted" style="margin-top:0">'+
-      te('Nobody keeps this item yet, so the name is still yours to fix. Write it the way the store says it.')+
+      te(ind.currentStage === 'PURCHASE_MODE'
+        ? 'Nobody keeps this item yet, so the name can still be fixed. Write it the way the supplier and the store will know it — the goods are booked into stock under this name when they arrive.'
+        : 'Nobody keeps this item yet, so the name is still yours to fix. Write it the way the store says it.')+
     '</p>'+
     '<label class="field"><span class="field-label">'+te('Item name *')+'</span>'+
       '<input class="input" id="rName" value="'+esc(ind.partName||'')+'"></label>'+
@@ -3797,8 +4332,11 @@ function relabelDialog(ind){
                          remarks: c.querySelector('#rNote').value.trim() })
       .then(function(r){
         busy(false); closeOverlay('modal');
-        toast(r.listed ? t('Renamed — and it matches an item you already keep')
-                       : t('Name corrected'), 'ok');
+        toast((r.listed ? t('Renamed — and it matches an item you already keep')
+                        : t('Name corrected')) +
+              (r.request ? ' · ' + (r.request.closed
+                  ? t('the waiting item-list request is no longer needed and was closed')
+                  : t('the waiting item-list request was renamed too')) : ''), 'ok');
         invalidateViews();
         openIndent(ind.id, true);
       }).catch(function(e){ busy(false); toast(e.message, 'err'); });
@@ -3872,6 +4410,7 @@ function wireDrawer(d){
   var mode = 'COMPETITIVE';
 
   on(root, '[data-followup]', 'click', function(e,t){ followupDialog(t.getAttribute('data-followup')); });
+  wireQuoteEdit(root, d);
 
   /* ---- the restocking close-out: yes/no, then a name and a number ----
      "No" is the ordinary answer and needs nothing, so the button is alive
@@ -4102,23 +4641,35 @@ function wireDrawer(d){
         '<button class="btn btn-ghost btn-sm" type="button" id="addQuote">+ Add another vendor</button>';
       var rows = box.querySelector('#qRows');
       var MAXQ = 5;
-      function addRow(){
+      function renumberRows(){
+        rows.querySelectorAll(':scope > .card .qn').forEach(function(s, i){ s.textContent = 'Quotation ' + (i + 1); });
+      }
+      function addRow(q){
+        q = (q && q.vendor !== undefined) ? q : {};      // a click passes an Event, not a quote
         var n = rows.querySelectorAll(':scope > .card').length + 1;
         if (n > MAXQ){ toast(t('Five quotations is the maximum'),'warn'); return; }
         rows.appendChild(h('<div class="card" style="padding:14px;margin-bottom:11px">'+
-          '<div class="section-title" style="margin:0 0 10px">Quotation '+n+'</div>'+
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin:0 0 10px">'+
+            '<div class="section-title qn" style="margin:0">Quotation '+n+'</div>'+
+            '<button class="btn btn-ghost btn-sm" type="button" data-qrm="1">✕ '+te('Remove')+'</button></div>'+
           '<div class="row two">'+
             '<label class="field"><span class="field-label">'+te('Vendor *')+'</span>'+
-              '<input class="input qv" list="vlist" placeholder="'+te('Vendor name')+'"></label>'+
+              '<input class="input qv" list="vlist" placeholder="'+te('Vendor name')+'" value="'+esc(q.vendor||'')+'"></label>'+
             '<label class="field"><span class="field-label">'+te('Total amount *')+'</span>'+
-              '<input class="input qt" type="number" min="0" step="0.01"></label></div>'+
+              '<input class="input qt" type="number" min="0" step="0.01" value="'+esc(q.totalAmount ? String(q.totalAmount) : '')+'"></label></div>'+
           '<div class="row three">'+
-            '<label class="field"><span class="field-label">'+te('Brand')+'</span><input class="input qb"></label>'+
-            '<label class="field"><span class="field-label">'+te('Rate / unit')+'</span><input class="input qp" type="number" min="0" step="0.01"></label>'+
-            '<label class="field"><span class="field-label">'+te('Delivery days')+'</span><input class="input qd" type="number" min="0"></label></div>'+
+            '<label class="field"><span class="field-label">'+te('Brand')+'</span><input class="input qb" value="'+esc(q.brand||'')+'"></label>'+
+            '<label class="field"><span class="field-label">'+te('Rate / unit')+'</span><input class="input qp" type="number" min="0" step="0.01" value="'+esc(q.pricePerUnit ? String(q.pricePerUnit) : '')+'"></label>'+
+            '<label class="field"><span class="field-label">'+te('Delivery days')+'</span><input class="input qd" type="number" min="0" value="'+esc(q.deliveryDays||'')+'"></label></div>'+
           '</div>'));
       }
-      addRow(); addRow();
+      on(rows, '[data-qrm]', 'click', function(e, b){
+        if (rows.querySelectorAll(':scope > .card').length <= 1){ toast(t('Keep at least one quotation.'),'warn'); return; }
+        b.closest('.card').remove(); renumberRows();
+      });
+      // Sent back by the admin: start from the quotations that came back, not from blank rows
+      var back = (d.indent.sentBack && d.indent.sentBack.quotes) || [];
+      if (back.length) back.slice(0, MAXQ).forEach(addRow); else { addRow(); addRow(); }
       box.querySelector('#addQuote').addEventListener('click', addRow);
     }
   }
@@ -4202,7 +4753,12 @@ function wireDrawer(d){
           : [t('Sent for approval'), t('The admin has been queued to choose')];
       }
       else if (act === 'APPROVE'){
-        call = api('adminDecision', { indentId:id, decision:'APPROVE', quotationId:picked, remarks:rem });
+        // the amount the admin is looking at: if purchase changed it meanwhile, the server stops
+        var seen = (d.quotes || []).filter(function(q){ return q.id === picked; })[0]
+                || ((d.quotes || []).filter(function(q){ return q.status === 'PENDING'; }).length === 1
+                    ? d.quotes.filter(function(q){ return q.status === 'PENDING'; })[0] : null);
+        call = api('adminDecision', { indentId:id, decision:'APPROVE', quotationId:picked || (seen && seen.id) || '',
+                                      expectAmount: seen ? seen.totalAmount : '', remarks:rem });
         msg = [t('Approved'), t('Purchase can now set the ETA')];
       }
       else if (act === 'SEND_BACK'){
@@ -4532,15 +5088,21 @@ function vendorDialog(){
 function userDialog(u){
   // NOTE: the option VALUES stay in English — they are codes the server
   // matches on. Only the labels are translated.
-  var roles = ['ADMIN','STORE','PURCHASE','PC','USER'];
+  var roles = ['ADMIN','STORE','PURCHASE','PC','USER','STOCK_MANAGER'];
   var sites = (S.masters.sites || []);
   var langs = (S.masters.languages || [{code:'EN',native:'English'},{code:'HI',native:'हिन्दी'}]);
   var role  = u ? u.role : 'USER';
 
   function siteOptions(forRole){
-    var bound = ['USER','STORE'].indexOf(forRole) !== -1;
+    var bound = ['USER','STORE','STOCK_MANAGER'].indexOf(forRole) !== -1;
     if (!bound){
       return '<option value="ALL">'+te('All sites')+'</option>';
+    }
+    if (forRole === 'STOCK_MANAGER'){             // site optional: no site = all sites
+      return '<option value="ALL">'+te('All sites')+'</option>'+
+        sites.map(function(x){
+          return '<option'+(u && u.site === x ? ' selected' : '')+'>'+esc(x)+'</option>';
+        }).join('');
     }
     return '<option value="">'+te('— not set —')+'</option>'+
       sites.map(function(x){
@@ -4585,10 +5147,12 @@ function userDialog(u){
 
   function syncSite(){
     var r = c.querySelector('#uRole').value;
-    var bound = ['USER','STORE'].indexOf(r) !== -1;
+    var bound = ['USER','STORE','STOCK_MANAGER'].indexOf(r) !== -1;
     c.querySelector('#uSite').innerHTML = siteOptions(r);
     c.querySelector('#uSite').disabled = !bound;
-    c.querySelector('#uSiteHint').textContent = bound
+    c.querySelector('#uSiteHint').textContent = r === 'STOCK_MANAGER'
+      ? t('Pick a site to keep them to it, or All sites to let them manage every site.')
+      : bound
       ? t('They can only raise and handle indents for this site.')
       : t('This role works across all four sites.');
   }

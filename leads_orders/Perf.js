@@ -68,10 +68,35 @@ function perfData(token, opts) {
   if (c) return c;
   var all = ledger_(from, to);
   var res = who === '*' ? { team: teamRows_(all), from: from, to: to } : personView_(all, who, from, to);
+  var coh = leadCohort_(from, to);                  // leads registered in the period: still open / won / lost
+  if (who === '*') { res.leads = coh.tot; res.team.forEach(function (r) { r.leads = coh.per[r.u.toLowerCase()] || { n: 0, open: 0, won: 0, lost: 0 }; }); }
+  else res.leads = coh.per[who] || { n: 0, open: 0, won: 0, lost: 0 };
   res.from = from; res.to = to; res.user = who;
   if (role !== 'exec') res.users = userList_();
   cachePut_(key, res, 240);
   return res;
+}
+
+/**
+ * Leads (L2O) registered in the period, by their owner, with where they stand now:
+ * n = registered, open = still on the board, won = became an order, lost = closed lost.
+ * tot also counts leads whose owner has no app access.
+ */
+function leadCohort_(from, to) {
+  var t0 = dayStartMs_(from), t1 = dayStartMs_(to) + 864e5, per = {}, who = {};
+  var tot = { n: 0, open: 0, won: 0, lost: 0 };
+  boardData_('L2O').leads.forEach(function (l) {
+    var ts = msOf_(pick_(l.b, 'Timestamp'));
+    if (!(ts >= t0 && ts < t1)) return;
+    var st = !l.closed ? 'open' : l.closed.o === 'lost' ? 'lost' : 'won';
+    tot.n++; tot[st]++;
+    var o = String(l.owner || '').trim().toUpperCase();
+    if (!(o in who)) who[o] = (usersForName_(l.owner)[0] || '').toLowerCase();
+    if (!who[o]) return;
+    var p = per[who[o]] || (per[who[o]] = { n: 0, open: 0, won: 0, lost: 0 });
+    p.n++; p[st]++;
+  });
+  return { per: per, tot: tot };
 }
 
 /** Score lines for everybody in the period: [{ u, day, k, pts, t, txt }] + per-person facts. */

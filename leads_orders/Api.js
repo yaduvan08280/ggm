@@ -146,7 +146,7 @@ function eventAgg_(fid) {
   var key = 'agg_' + fid;
   if (MEMO_[key]) return MEMO_[key];
   var out = {};
-  function o(id) { return out[id] || (out[id] = { att: {}, n: 0, p: 0, la: 0, bk: 0, by: {} }); }
+  function o(id) { return out[id] || (out[id] = { att: {}, n: 0, p: 0, la: 0, bk: 0, by: {}, rdy: null }); }
   rows_(TABS.EVENTS).forEach(function (r) {
     if (String(r[3]) !== fid) return;
     var x = o(String(r[4])), t = msOf_(r[0]) || 0, a = String(r[6]), st = String(r[5]);
@@ -154,6 +154,8 @@ function eventAgg_(fid) {
     if (a === 'FOLLOWUP') x.att[st] = (x.att[st] || 0) + 1;
     if (a === 'BACK') { x.bk++; x.att = {}; }
     if (a === 'DONE') x.by[st] = { u: String(r[1]), n: String(r[2]), t: t };
+    if (a === 'READY') x.rdy = { u: String(r[1]), n: String(r[2]), t: t, v: String(r[7] || ''), f: ((r[12] ? safeJson_(r[12]) : null) || {}).f || {} };   // Production roster (RosterUi.html / Roster.js)
+    if (a === 'UNREADY') x.rdy = null;
   });
   partialRows_(TABS.NOTES, 6).forEach(function (r) { if (String(r[3]) === fid) o(String(r[4])).n++; });
   partialRows_(TABS.PHOTOS, 7).forEach(function (r) { if (String(r[3]) === fid) o(String(r[4])).p++; });
@@ -171,7 +173,7 @@ function partialRows_(t, n) {
 /** One lead as the board has it (row + counters), read fresh. */
 function boardLead_(fid, id) {
   var l = freshLead_(fid, id), a = eventAgg_(fid)[id] || {};
-  l.att = a.att || {}; l.nN = a.n || 0; l.nP = a.p || 0; l.la = Date.now(); l.bk = a.bk || 0; l.by = a.by || {};
+  l.att = a.att || {}; l.nN = a.n || 0; l.nP = a.p || 0; l.la = Date.now(); l.bk = a.bk || 0; l.by = a.by || {}; l.rdy = a.rdy || null;
   return l;
 }
 
@@ -182,7 +184,11 @@ function publicLayout_(fid) {
     material: f.material, qty: f.qty, source: f.source, market: f.market, place: f.place, phone: f.phone,
     url: 'https://docs.google.com/spreadsheets/d/' + (f.ssId || appSs_().getId()) + '/edit#gid=' + lay.gid,
     cal: { open: lay.cal.open, close: lay.cal.close, mask: lay.cal.mask, hol: lay.cal.hol },
-    base: lay.base.map(function (b) { return { k: b.k, t: b.t, o: b.o, ro: b.ro }; }),
+    base: lay.base.map(function (b) {
+      // PRODUCT NAME of a lead: the fixed product list once the managers have filled it (Products.js)
+      if (fid === 'L2O' && b.k === f.material && !b.ro) { var pn = productNames_(); if (pn.length) return { k: b.k, t: 'select', o: pn, ro: false, prod: 1 }; }
+      return { k: b.k, t: b.t, o: b.o, ro: b.ro };
+    }),
     fieldRules: fieldRules_(fid),
     steps: lay.steps.map(function (s) {
       return { key: s.key, num: s.num, title: s.title, who: s.who, how: s.how, tat: s.tat, opts: s.opts, statusHead: s.statusHead,
@@ -213,7 +219,7 @@ function buildBoard_(fid) {
   var leads = readFlow_(fid).map(function (l) {
     decorate_(fid, l, lay, scfg, state, now);
     var a = agg[l.id] || {};
-    l.att = a.att || {}; l.nN = a.n || 0; l.nP = a.p || 0; l.la = a.la || null; l.bk = a.bk || 0; l.by = a.by || {};
+    l.att = a.att || {}; l.nN = a.n || 0; l.nP = a.p || 0; l.la = a.la || null; l.bk = a.bk || 0; l.by = a.by || {}; l.rdy = a.rdy || null;
     return l;
   });
   var keep = [FLOWS[fid].owner, 'Timestamp', FLOWS[fid].sub, FLOWS[fid].phone, FLOWS[fid].material, FLOWS[fid].place, FLOWS[fid].category,
@@ -222,7 +228,7 @@ function buildBoard_(fid) {
     if (!l.closed || !l.closed.at || l.closed.at > now - 90 * 864e5) return l;
     var b = {};
     keep.forEach(function (h) { var v = pick_(l.b, h); if (v !== '' && v != null) b[h] = v; });
-    return { id: l.id, r: l.r, b: b, s: {}, closed: l.closed, owner: l.owner, ind: l.ind, link: l.link, cur: null, side: [], att: {}, nN: l.nN, nP: l.nP, bk: l.bk, slim: 1 };
+    return { id: l.id, r: l.r, b: b, s: {}, closed: l.closed, owner: l.owner, ind: l.ind, link: l.link, cur: null, side: [], att: {}, nN: l.nN, nP: l.nP, bk: l.bk, rdy: l.rdy, slim: 1 };
   });
   return { fid: fid, leads: leads, at: now };
 }
@@ -281,6 +287,7 @@ function bootFor_(me) {
   if (gen) return {                                   // form-only: the form of one flow + who it can go to, no data
     me: { username: me.username, name: me.name, role: roleOf_(me), roleName: me.role, names: myNames_(me) },
     flows: [publicLayout_(gen)], boards: [], ver: '', industries: industries_(), warnPct: warnPct_(), scores: {}, hub: GGM_APP.hub,
+    products: productsPublic_(),
     lists: (function () { var o = {}; o[gen] = nameLists_(gen); return o; })(),
     users: userList_().filter(function (x) { return !GEN_FLOW[x.r]; }).map(function (x) { return { u: x.u, n: x.n, r: x.r, rn: x.rn, names: [] }; })
   };
@@ -293,7 +300,8 @@ function bootFor_(me) {
     industries: industries_(),
     warnPct: warnPct_(),
     scores: scoreRules_(),
-    hub: GGM_APP.hub
+    hub: GGM_APP.hub,
+    products: productsPublic_()
   };
 }
 
@@ -332,7 +340,7 @@ function ping(token, secs, ver, opens) {
   var v = boardVer_();
   if (GEN_FLOW[roleOf_(me)]) return { ver: v, same: true };       // form-only roles never get the board
   if (ver && ver === v) return { ver: v, same: true };
-  return { ver: v, boards: boardsFor_(me), flows: FLOW_IDS.map(publicLayout_) };   // step settings (tile details, labels…) reach open screens too
+  return { ver: v, boards: boardsFor_(me), flows: FLOW_IDS.map(publicLayout_), products: productsPublic_() };   // step settings (tile details, labels…) reach open screens too
 }
 
 /* ---------------------------------------------------------------- who sees what */
@@ -345,6 +353,7 @@ function scopeOf_(me) {
 /** An open lead whose current step (or a step running beside it) this person may answer. */
 function canSee_(me, fid, lead) {
   if (lead.closed) return false;
+  if (rosterSees_(me, fid, lead)) return true;          // Production roster: accepted orders stay with the station people (Roster.js)
   return (lead.cur ? [lead.cur] : []).concat(lead.side || []).some(function (k) { return canAct_(me, fid, lead, k); });
 }
 /** "Only their steps" Executives may only touch the leads on their screen (notes, photos, industry). */
@@ -387,7 +396,7 @@ function leadDetail(token, fid, id) {
 function leadDetail_(me, fid, id) {
   checkFlow_(fid);
   var lead = freshLead_(fid, id), agg = eventAgg_(fid)[id] || {};
-  lead.att = agg.att || {}; lead.nN = agg.n || 0; lead.nP = agg.p || 0; lead.bk = agg.bk || 0; lead.by = agg.by || {};
+  lead.att = agg.att || {}; lead.nN = agg.n || 0; lead.nP = agg.p || 0; lead.bk = agg.bk || 0; lead.by = agg.by || {}; lead.rdy = agg.rdy || null;
   var events = rows_(TABS.EVENTS).filter(function (r) { return String(r[3]) === fid && String(r[4]) === id; }).map(eventObj_);
   var notes = rows_(TABS.NOTES).filter(function (r) { return String(r[3]) === fid && String(r[4]) === id; })
     .map(function (r) { return { t: msOf_(r[0]), u: String(r[1]), n: String(r[2]), st: String(r[5]), x: String(r[6]) }; });
@@ -851,6 +860,21 @@ function createEntry(token, fid, fields, fromLead) {
   if (!hasTitle) throw new Error('Enter ' + f.titles.join(' or ') + '.');
   if (fid === 'L2O' && !String(fields[f.phone] || '').trim() && !String(fields['MAIL ID'] || '').trim()) throw new Error('Enter a phone number or an e-mail.');
   if (fid === 'O2D' && !String(fields[f.qty] || '').trim()) throw new Error('Enter the quantity.');
+  if (fid === 'L2O' && productNames_().length && String(fields[f.material] || '').trim()) {   // product is optional; when given it comes from the fixed list
+    var prod = productByName_(fields[f.material]);
+    if (!prod || !prod.on) throw new Error('Pick the product from the list — “' + String(fields[f.material]).trim() + '” is not in it.');
+    fields[f.material] = prod.n;
+    if (prod.c && !String(fields[f.category] || '').trim()) fields[f.category] = prod.c;
+  }
+  if (fid === 'L2O' && !String(fields[f.category] || '').trim()) throw new Error('Enter the Product Category.');
+  if (fid === 'O2D' && String(fields[f.material] || '').trim()) {   // once a mine has its materials listed, an order takes one of those
+    var mine = String(fields[f.source] || '').trim(), ofMine = productsOfMine_(mine), mk = prodKey_(fields[f.material]);
+    if (ofMine.length) {
+      var hit = ofMine.filter(function (p) { return prodKey_(p.n) === mk; })[0];
+      if (!hit) throw new Error('“' + String(fields[f.material]).trim() + '” is not a material of ' + mine + '. Pick one from that mine’s list.');
+      fields[f.material] = hit.n;
+    }
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {

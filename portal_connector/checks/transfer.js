@@ -45,10 +45,27 @@ const r4 = T('tok', 'TK-4', 'JPR - GOURAV', '02/11/2026', 'Harshit on leave');
 t('rejected task can move, new due date set, back to Pending, old notes kept', r4.success && grid[4][4] === '02/11/2026' && grid[4][9] === 'Pending' && /^old note\nTransferred from HARSHIT JAIN to GOURAV/.test(grid[4][16]));
 t('unknown task id', /not found/.test(T('tok', 'TK-99', 'JPR - GOURAV', '', 'x').error));
 
+// Edit Task attachments (24 Nov 2026): keep some of the task's links, add new files, × removes; left out = untouched
+grid[1][11] = 'https://drive.google.com/file/d/AAAAAAAAAAAAAAAAAAAAAAAA/view,https://drive.google.com/file/d/BBBBBBBBBBBBBBBBBBBBBBBB/view';
+vm.runInContext(`DriveApp = { Access: {}, Permission: {}, getFolderById: function () { return { createFile: function (b) { return { setSharing: function () {}, getUrl: function () { return 'https://drive.google.com/file/d/NEW_' + b.n + '/view'; } }; } }; } };
+  Utilities.base64Decode = function (x) { return x; }; Utilities.newBlob = function (d, m, n) { return { n: n }; };`, ctx);
+const E = (...a) => vm.runInContext(`editTask(${a.map(x => JSON.stringify(x)).join(',')})`, ctx);
+const before = grid[1][11];
+E('tok', 'TK-1', '', 'task TK-1 changed', '');
+t('edit without attachments leaves them as they were', grid[1][11] === before);
+const e1 = E('tok', 'TK-1', '', '', '', { keep: ['https://drive.google.com/file/d/BBBBBBBBBBBBBBBBBBBBBBBB/view', 'https://evil.example/x'], add: [{ filename: 'p1.jpg', mimeType: 'image/jpeg', base64: 'x' }, { filename: 'p2.jpg', mimeType: 'image/jpeg', base64: 'y' }] });
+t('edit: the removed file is gone, the kept one stays, new photos are ADDED after it; links the task never had are ignored',
+  e1.success && grid[1][11] === 'https://drive.google.com/file/d/BBBBBBBBBBBBBBBBBBBBBBBB/view,https://drive.google.com/file/d/NEW_p1.jpg/view,https://drive.google.com/file/d/NEW_p2.jpg/view');
+E('tok', 'TK-1', '', '', '', { keep: [], add: [] });
+t('edit: × on every file clears the attachments', grid[1][11] === '');
+
 const page = fs.readFileSync(path.join(DIR, 'Index.html'), 'utf8');
 t('page: Transfer button on open tasks + form + call', /openTransferModal\('\$\{t\.id\}'\)/.test(page) && /id="transferTaskModal"/.test(page) && /\.transferTask\(adminToken\(\), taskId, doer, dueFmt, reason\)/.test(page));
 t('page: review cards show task files and done files', /'Task File ' \+ \(i \+ 1\)/.test(page) && /'Done File ' \+ \(i \+ 1\)/.test(page));
 t('page: history shown in task detail', /History \/ Notes/.test(page));
+t('page: Edit Task shows the task files with ×, adds new ones (never replaces), sends them with editTask',
+  /id="editAttachmentsList"/.test(page) && /editKeep = \(t\.attachments \|\| \[\]\)\.slice\(\)/.test(page) && /attList_\(tgt\)\.push\(/.test(page) &&
+  /\.editTask\(adminToken\(\), taskId, doer, desc, dueFmt, att\)/.test(page) && /triggerAttachInput\('camera', 'edit'\)/.test(page));
 
 console.log(ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

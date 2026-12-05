@@ -109,6 +109,7 @@ function route_(action, token, p) {
     case 'storeAction'    : return storeAction_(token, p);
     case 'relabelItem'    : return relabelIndentItem_(token, p);
     case 'purchaseSubmit' : return purchaseSubmit_(token, p);
+    case 'editQuotes'     : return editQuotes_(token, p);
     case 'shopPurchase'   : return shopPurchase_(token, p);
     case 'adminDecision'  : return adminDecision_(token, p);
     case 'setEta'         : return setEta_(token, p);
@@ -150,6 +151,14 @@ function route_(action, token, p) {
     case 'stockHistory': return stockHistory_(token, p);
     case 'reorderList' : return reorderList_(token, p);
     case 'setOpening'  : return setOpeningStock_(token, p);
+    case 'stockOutMeta': return stockOutMeta_(token, p);
+    case 'stockOut'    : return manualStockOut_(token, p);
+    case 'stockOutUndo': return undoManualStockOut_(token, p);
+    case 'scrapView'   : return scrapView_(token, p);
+    case 'scrapAdd'    : return scrapAddItem_(token, p);
+    case 'scrapStop'   : return scrapStopItem_(token, p);
+    case 'scrapSell'   : return scrapSell_(token, p);
+    case 'scrapCancel' : return scrapCancelSale_(token, p);
 
     /* ---- moving goods between two sites ---------------------------- */
     case 'transfers'     : return listTransfers_(token, p);

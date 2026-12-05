@@ -230,6 +230,7 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;strok
 .scrim.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;height:100vh;height:100dvh;width:min(720px,96vw);background:var(--bg);z-index:50;transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);overflow-y:auto;box-shadow:var(--shadow-lift)}
 .drawer.on{transform:none}
+.drawer:not(.on){box-shadow:none}   /* a closed drawer must not shade the right edge of the page */
 .dr-head{position:sticky;top:0;background:var(--charcoal);color:#F4F0E5;padding:18px 24px 0;z-index:3}
 .dr-close{position:absolute;top:14px;right:16px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
 .dr-close:hover{background:rgba(255,255,255,.2)}
@@ -547,4 +548,108 @@ body.gen .main{margin:0}
 .near{background:var(--warn-tile);border:1px solid var(--warn-wash);border-radius:12px;padding:10px 14px;margin-top:12px;font-size:13px;display:grid;gap:8px}
 .near-opts{display:flex;flex-wrap:wrap;gap:6px}
 .gen-ok{background:var(--ok-wash);color:var(--ok);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;display:grid;gap:3px}
+
+/* ---- phone polish (28 Nov 2026) ---- */
+.asel{max-width:260px}
+.ppl-m{display:none}
+@media(max-width:860px){
+  /* bottom bar: one line per label */
+  .bnav button{padding:6px 1px;font-size:10px;letter-spacing:-.01em;min-width:0}
+  .bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* swipe rows: no grey scrollbar, soft fade where more is hidden */
+  .ribbon,.dr-tabs,.page .seg,.ros-subs,.board,.col-b{scrollbar-width:none}
+  .ribbon::-webkit-scrollbar,.dr-tabs::-webkit-scrollbar,.page .seg::-webkit-scrollbar,.board::-webkit-scrollbar,.col-b::-webkit-scrollbar{display:none}
+  .ribbon{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:28px}
+  .ribbon .rib-r{display:none}                       /* "Compact" does nothing on a phone (columns are screen-wide) */
+  .page .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+  .page .seg button{flex:none}
+  .navstrip{gap:6px}
+  /* filter / sort sheets: full width, page dimmed behind, buttons always in reach */
+  .pop{width:auto!important;max-height:72vh;box-shadow:0 0 0 100vmax rgba(27,26,23,.4),var(--shadow-lift);border-radius:18px}
+  .pop .foot{position:sticky;bottom:-14px;background:var(--surface2);margin:12px -14px -14px;padding:10px 14px 14px;border-top:1px solid var(--line-soft)}
+  /* forms in a bottom sheet: Save / Cancel stay on screen */
+  .modal .modal-foot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);margin:16px -16px calc(-16px - env(safe-area-inset-bottom));padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line-soft);z-index:2}
+  .asel{max-width:none;min-width:0}
+  .own-row .asel{flex:1 1 180px}
+  .own-row>b{flex-basis:100%}
+  /* form-only page (Lead / Order Generator) */
+  .genwrap{padding:14px 12px 40px}
+  .gen-h{flex-wrap:wrap;gap:8px 12px;align-items:flex-start}
+  .gen-h .brand-mark{width:40px;height:40px}
+  .gen-h>div:nth-child(2){flex:1 1 0}
+  .gen-h h2{font-size:20px}
+  .gen-h .msub{font-size:12.5px}
+  .gen-card{padding:14px}
+  .gen-card .modal-foot{position:sticky;bottom:0;background:var(--surface);margin:14px -14px -14px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line-soft);border-radius:0 0 16px 16px}
+  /* lead drawer */
+  .dr-head{padding:10px 14px 0}
+  .dr-t{gap:6px;padding-right:40px}
+  .dr-close{top:8px;right:10px}
+  .dr-meta{gap:2px 12px;margin-top:6px}
+  .dr-tabs{margin-top:8px;gap:0}
+  .dr-tabs button{padding:10px 9px 9px}
+  .dr-tabs .ph-x{display:none}
+  .dr-tabs .dr-remind{padding:7px 10px;margin-left:auto}
+  .dr-tabs .dr-remind .rl{display:none}
+  .dr-body{padding:12px 12px 50px}
+  .attr-grid{grid-template-columns:1fr 1fr;gap:7px}
+  .attr{padding:8px 10px}
+  .act{padding:14px 12px}
+  .cy-wrap{overflow-x:auto;margin:0 -4px;scrollbar-width:none}
+  .cy-tbl{font-size:11.5px}
+  .cy-tbl th{font-size:9.5px;letter-spacing:.02em;padding:4px 4px}
+  .cy-tbl td{padding:6px 4px}
+  /* My / Team */
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{padding:12px 13px;border-radius:16px}
+  .kpi-v{font-size:24px}
+  .card{padding:14px;border-radius:18px}
+  .pl-r{grid-template-columns:minmax(0,1.7fr) minmax(50px,1fr) auto;gap:8px;padding:6px 4px}
+  .ppl-t{display:none}
+  .ppl-m{display:grid;gap:8px}
+  .ppl-c{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;text-align:left;width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .ppl-c .av{width:32px;height:32px;font-size:11px}
+  .ppl-n{min-width:0;display:flex;flex-direction:column;gap:5px}
+  .ppl-n b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ppl-bar{height:6px;border-radius:4px;background:var(--line-soft);overflow:hidden}
+  .ppl-bar i{display:block;height:100%;border-radius:4px}
+  .ppl-s{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ppl-k{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line-soft);font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums}
+  .ppl-k em{display:block;font-style:normal;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-faint);font-weight:650}
+  .tbl th,.tbl td{padding:9px 10px}
+}
+@media(min-width:600px) and (max-width:860px){
+  .board.dense .col,.col{flex-basis:calc(50vw - 17px)}   /* tablets: two steps side by side */
+  .kpis{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:380px){
+  .bnav button{font-size:9px;letter-spacing:-.02em}
+  .bnav svg.ic{width:19px;height:19px}
+  .kpi-v{font-size:22px}
+}
+
+/* ---- board "Received" dates always on the ribbon + Team People table (1 Dec 2026) ---- */
+.rdate{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 12px;border-radius:20px;border:1px solid var(--line);background:var(--surface2);font-size:12px;font-weight:600;color:var(--ink-soft)}
+.rdate input{border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink);padding:3px 2px;width:118px;min-width:0;cursor:pointer}
+.rdate input:focus{outline:2px solid var(--amber);outline-offset:1px;border-radius:6px}
+.rdate .fd-to{color:var(--ink-faint);font-weight:600}
+.rdate.on{background:var(--charcoal);border-color:var(--charcoal);color:var(--on-charcoal)}
+.rdate.on input,.rdate.on .fd-to{color:var(--on-charcoal)}
+.rdate.on input::-webkit-calendar-picker-indicator{filter:invert(1)}
+table.pt th,table.pt td,table.pt td.num{text-align:center;vertical-align:middle}
+table.pt th.l,table.pt td.l{text-align:left}
+table.pt th{white-space:normal;line-height:1.25}
+table.pt td.num{font-size:13px}
+table.pt tr.grp th{padding:7px 12px 0;border-bottom:0;font-size:10px;color:var(--ink-soft)}
+table.pt tr.grp th.g{color:var(--amber-deep,#9A5B00);border-bottom:2px solid var(--amber)}
+table.pt th.g,table.pt td.g{background:var(--amber-wash)}
+table.pt tr.click:hover td.g{background:var(--amber-wash)}
+table.pt td.g+td:not(.g),table.pt th.g+th:not(.g){border-left:1px solid var(--line)}
+.pt-s{display:block;font-size:10.5px;font-weight:600;margin-top:2px;white-space:nowrap}
+.pt-sc{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pt-bar{display:inline-block;height:8px;border-radius:4px;min-width:3px}
+.ppl-k small{font-size:10.5px;font-weight:600;color:var(--ink-faint)}
+@media(max-width:860px){
+  .rdate input{width:108px}
+}
 </style>

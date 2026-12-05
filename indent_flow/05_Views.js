@@ -308,6 +308,11 @@ function getIndentFresh_(actor, indentId) {
   var h = health_(ind, nowMs);
   o.health = h.level; o.stuckMins = h.stuckMins; o.overdueMins = h.overdueMins;
   o.canAct = canActOn_(actor, ind);
+  /* While the admin has not decided, whoever works the purchase step may keep
+     the quotations up to date (editQuotes_). Same who-may rules as acting on
+     the purchase step itself. */
+  o.canEditQuotes = String(ind.Current_Stage) === 'ADMIN_APPROVAL' && !isClosed_(ind.Status) &&
+    canActOn_(actor, (function () { var c = {}; for (var k in ind) c[k] = ind[k]; c.Current_Stage = 'PURCHASE_MODE'; return c; })());
 
   /* What is on the shelf for this exact item, right now, at this indent's
      site. Read live rather than remembered, because the whole point is to
@@ -350,6 +355,26 @@ function getIndentFresh_(actor, indentId) {
     o.parent = par ? { id: safeStr_(par.Indent_ID), quantity: safeStr_(par.Quantity),
                        unit: safeStr_(par.Unit), status: safeStr_(par.Status),
                        shopName: safeStr_(par.Shop_Name) } : null;
+  }
+
+  /* Sent back by the admin = "change these", not "start again": the purchase
+     form opens filled with the quotations that came back, under the admin's reason. */
+  o.sentBack = null;
+  if (String(ind.Current_Stage) === 'PURCHASE_MODE') {
+    var back = readWhere_(SH.QUOTES, function (q) {
+      return String(q.Indent_ID) === String(ind.Indent_ID) && String(q.Status) === 'SENT_BACK';
+    });
+    if (back.length) {
+      var lastAt = 0;
+      back.forEach(function (q) { var ms = new Date(q.Decided_At).getTime() || 0; if (ms > lastAt) lastAt = ms; });
+      var batch = back.filter(function (q) { return (new Date(q.Decided_At).getTime() || 0) === lastAt; });
+      var logs = readWhere_(SH.HISTORY, function (l) {
+        return String(l.Indent_ID) === String(ind.Indent_ID) && String(l.Action) === 'Sent back to purchase';
+      });
+      var log = logs.length ? logs[logs.length - 1] : null;
+      o.sentBack = { by: safeStr_(batch[0].Decided_By), at: iso_(batch[0].Decided_At),
+                     reason: log ? safeStr_(log.Notes) : '', quotes: batch.map(shapeQuote_) };
+    }
   }
 
   var st = stageByKey_(ind.Current_Stage);

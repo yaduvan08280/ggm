@@ -1468,7 +1468,7 @@
                         <button onclick="stf_submitTask('${jid}', 'delegated', false)" class="btn-done flex-1"><i class="fa-solid ${submitBtnIcon} mr-1.5"></i> ${submitBtnText}</button>
                     </div>
 
-                    <input type="file" id="file-input-${sid}" multiple accept="*/*" class="hidden" onchange="stf_handleFileSelect(this, '${jid}')">
+                    <input type="file" id="file-input-${sid}" multiple data-ggmmax="5" accept="*/*" class="hidden" onchange="stf_handleFileSelect(this, '${jid}')">
                     <div id="file-preview-${sid}" class="hidden text-[10px] bg-blue-50 text-blue-600 p-2 rounded-lg font-bold mt-3 text-center w-full uppercase"></div>
 
                     <div id="remark-box-${sid}" class="hidden mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200">

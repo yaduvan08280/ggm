@@ -8,8 +8,8 @@ let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : bad++; console.log((c ? 'P
 /* ---------- fake sheets ---------- */
 const grid = (rows, cols) => Array.from({ length: rows }, () => Array(cols).fill(''));
 const SITES = ['TONK', 'SANWARIYA', 'KHAKHUNDA', 'NEWAI', 'AMARGARH', 'KACHOLA FACTORY'];
-const OWNH = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'MISC.', 'Asset In Transfer', 'Transferred Location'];
-const CONH = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.'];
+const OWNH = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'TIP TRAILERS', 'MISC.', 'Asset In Transfer', 'Transferred Location'];
+const CONH = ['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'TIP TRAILERS'];
 function siteTab(heads) {                       // row 2 site names, row 3 headings, data from row 4 (20 rows to start)
   const w = heads.length, g = grid(23, SITES.length * (w + 1));
   SITES.forEach((s, i) => { g[1][i * (w + 1)] = s; heads.forEach((h, j) => { g[2][i * (w + 1) + j] = h; }); });

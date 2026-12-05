@@ -40,5 +40,5 @@ function setDropdown_(title, list) {
 }
 
 function updateFormDropdowns2() {
-  setDropdown_('VEHICLE / MACHINE NO.', forFormsNames_(['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.']));
+  setDropdown_('VEHICLE / MACHINE NO.', forFormsNames_(['EXCAVATOR', 'TRACTORS', 'VAN & TANKERS', 'JCB', 'DUMPERS', 'CRAWLER/ COMP.', 'TIP TRAILERS']));
 }

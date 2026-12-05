@@ -464,8 +464,8 @@ function storeAction_(token, p) {
    Naming an item the store does not recognise
    ------------------------------------------------------------------
    A fitter types "conveyer moter"; the store knows it as "Conveyor motor
-   1.5 kW". Correcting that at the store step is right, and it is the only
-   step at which the goods have not been bought yet.
+   1.5 kW". Correcting that at the store step is right, and so is correcting
+   it at the purchase step: in both, the goods have not been bought yet.
 
    But the moment the typed name DOES match the item list, the name is no
    longer free text — it is the key the whole ledger is filed under. Every
@@ -474,26 +474,51 @@ function storeAction_(token, p) {
    shelf, or at nothing at all. That is why the rename is refused outright
    rather than merely warned about.
    ================================================================== */
+/* Purchase may correct it too (added 24 Nov 2026): the supplier often knows
+   the thing by another name, and at the purchase step nothing has been
+   bought or put on a shelf yet. The same rule holds there — a listed item's
+   name is never changed on an indent.
+
+   Keeping the stock right when the name changes:
+   - every stock movement reads the indent's name at the moment it happens
+     (receipt, plant check-in, confirmation), so goods that arrive later are
+     booked under the corrected name;
+   - the store's "add it to the item list" request for this indent waits on
+     the administrator under the OLD name. It is renamed with the indent, so
+     the item that gets listed is the one the stock is booked under. If the
+     new name is already listed (or already waiting under another request),
+     this one is closed as not needed instead of listing a duplicate;
+   - any ledger line already written for this indent under the old name is
+     re-filed under the new one. */
+var RELABEL_STAGES = ['STORE_VERIFY', 'PURCHASE_MODE'];
+
 function relabelIndentItem_(token, p) {
-  var actor = requireStageRole_(token, 'STORE_VERIFY');
+  requireAuth_(token);
   return withLock_(function () {
     var ind = getIndentOrThrow_(p.indentId);
-    assertStage_(ind, 'STORE_VERIFY');
+    var stage = String(ind.Current_Stage);
+    if (RELABEL_STAGES.indexOf(stage) === -1) {
+      throw new Error('The item name can only be corrected at Store Verification or at ' +
+                      'Purchase / Quotations. ' + ind.Indent_ID + ' has gone past those steps.');
+    }
+    var actor = requireStageRole_(token, stage);
+    assertStage_(ind, stage);
     assertSameSite_(actor, ind);
+    var category = stage === 'PURCHASE_MODE' ? 'PURCHASE' : 'STORE';
 
     var name = safeStr_(p.name);
     var part = p.partNumber === undefined ? safeStr_(ind.Part_Number) : safeStr_(p.partNumber);
     if (!name) throw new Error('The item needs a name.');
 
-    var was = safeStr_(ind.Part_Name);
+    var was = safeStr_(ind.Part_Name), wasPart = safeStr_(ind.Part_Number);
     var listed = findItem_(ind.Site, was, ind.Part_Number);
     if (listed) {
       throw new Error('"' + safeStr_(listed.Item_Name) + '" is already on the ' + ind.Site +
                       ' item list, and the stock figures are filed under that name. ' +
-                      'Rename it under Stock if the name itself is wrong — changing it here ' +
-                      'would point this indent at a different shelf.');
+                      (category === 'STORE' ? 'Rename it under Stock' : 'Ask the store to rename it under Stock') +
+                      ' if the name itself is wrong — changing it here would point this indent at a different shelf.');
     }
-    if (name === was && part === safeStr_(ind.Part_Number)) {
+    if (name === was && part === wasPart) {
       return { indentId: ind.Indent_ID, name: name, partNumber: part, changed: false };
     }
 
@@ -507,15 +532,66 @@ function relabelIndentItem_(token, p) {
       Unit: nowListed ? (safeStr_(nowListed.Unit) || safeStr_(ind.Unit)) : safeStr_(ind.Unit),
       Updated_At: now_()
     });
-    logHistory_(ind.Indent_ID, 'STORE_VERIFY',
-      'Item renamed from "' + was + '" to "' + name + '"', 'STORE', actor,
-      ind.Status, ind.Status,
-      { from: was, to: name, partNumber: part, matchedList: !!nowListed }, safeStr_(p.remarks));
+    var request = relabelItemRequest_(ind, name, part, nowListed, actor);
+    var refiled = relabelLedger_(ind, was, nowListed ? safeStr_(nowListed.Item_Name) : name,
+                                 nowListed ? (safeStr_(nowListed.Part_Number) || part) : part);
+    logHistory_(ind.Indent_ID, stage,
+      'Item renamed from "' + was + '" to "' + name + '"' +
+      (request ? ' — item list request ' + request.id + (request.closed ? ' closed as not needed' : ' renamed too') : ''),
+      category, actor, ind.Status, ind.Status,
+      { from: was, to: name, partNumber: part, matchedList: !!nowListed,
+        request: request ? request.id : '', requestClosed: !!(request && request.closed),
+        ledgerRows: refiled }, safeStr_(p.remarks));
 
     return { indentId: ind.Indent_ID, name: name, partNumber: part,
-             changed: true, listed: !!nowListed,
+             changed: true, listed: !!nowListed, request: request, ledgerRows: refiled,
              unit: nowListed ? safeStr_(nowListed.Unit) : safeStr_(ind.Unit) };
   });
+}
+
+/** The store's pending "add it to the item list" request for this indent,
+ *  brought in line with the new name. → { id, closed } or null. */
+function relabelItemRequest_(ind, name, part, nowListed, actor) {
+  var id = String(ind.Indent_ID);
+  var mine = readWhere_(SH.ITEM_REQ, function (r) {
+    return String(r.Status) === 'PENDING' && String(r.Kind) === 'ADD' && String(r.Indent_ID) === id;
+  })[0];
+  if (!mine) return null;
+
+  var other = nowListed ? null : itemRequestPending_(ind.Site, name, part);
+  if (other && String(other.Request_ID) === String(mine.Request_ID)) other = null;
+  if (nowListed || other) {
+    update_(SH.ITEM_REQ, mine.__row, {
+      Status: 'REJECTED', Decided_By: actor.Name + ' (renamed on ' + id + ')', Decided_At: now_(),
+      Decision_Note: 'Not needed: ' + id + ' was renamed to "' + name + '", which ' +
+        (nowListed ? 'is already on the ' + ind.Site + ' list.'
+                   : 'is already waiting as ' + safeStr_(other.Request_ID) + '.')
+    });
+    return { id: safeStr_(mine.Request_ID), closed: true };
+  }
+  var changes = {};
+  try { changes = JSON.parse(mine.Changes_JSON || '{}') || {}; } catch (e) { changes = {}; }
+  changes.Item_Name = name;
+  changes.Part_Number = part;
+  update_(SH.ITEM_REQ, mine.__row, {
+    Item_Name: name, Part_Number: part, Changes_JSON: JSON.stringify(changes)
+  });
+  return { id: safeStr_(mine.Request_ID), closed: false };
+}
+
+/** Ledger lines already written for this indent under the old name, re-filed
+ *  under the new one so the shelf figure for the new name includes them. */
+function relabelLedger_(ind, was, name, part) {
+  var id = String(ind.Indent_ID), old = itemKey_(was), n = 0;
+  if (!old || old === itemKey_(name)) return 0;
+  readWhere_(SH.STOCK, function (r) {
+    return String(r.Indent_ID) === id && itemKey_(r.Product_Name) === old;
+  }).forEach(function (r) {
+    update_(SH.STOCK, r.__row, { Product_Name: name, Part_Number: part });
+    n++;
+  });
+  if (n) clearLedgerCache_();
+  return n;
 }
 
 /** Read and validate the store's two numbers. Throws a readable error the
@@ -716,6 +792,94 @@ function purchaseSubmit_(token, p) {
     return { status: STATUS.PENDING_APPROVAL, quotations: toInsert.length,
              nextStage: 'ADMIN_APPROVAL', needsApproval: true,
              overLimit: overLimit, overMaxOrderQty: overMax };
+  });
+}
+
+/**
+ * Quotations come in one by one and the admin opens the app rarely, so while an
+ * indent waits for approval the purchase team may keep its quotations up to
+ * date: change prices, add a vendor, drop one. The moment the admin decides,
+ * the indent leaves this step and editing stops (assertStage_).
+ *
+ * p.quotes = [{ id?, vendorName, vendorId?, brand, pricePerUnit, quantity, totalAmount, deliveryDays, remarks }]
+ *   with id    → that pending quotation is updated in place (same Quotation_ID)
+ *   without id → a new quotation is added
+ *   a pending quotation left out of the list is withdrawn (Status SUPERSEDED)
+ */
+function editQuotes_(token, p) {
+  var actor = requireStageRole_(token, 'PURCHASE_MODE');
+  return withLock_(function () {
+    var ind = getIndentOrThrow_(p.indentId);
+    if (String(ind.Current_Stage) !== 'ADMIN_APPROVAL') {
+      throw new Error('This indent is no longer waiting for approval, so its quotations cannot be changed.');
+    }
+    var mode = safeStr_(ind.Purchase_Mode).toUpperCase();
+    var maxQ = num_(getSetting_('MAX_QUOTES'), 5);
+    var list = p.quotes || [];
+    if (!list.length) throw new Error('Keep at least one quotation.');
+    if (mode === 'DIRECT' && list.length !== 1) throw new Error('A direct purchase has exactly one vendor.');
+    if (list.length > maxQ) throw new Error('At most ' + maxQ + ' quotations are allowed.');
+
+    var pending = readWhere_(SH.QUOTES, function (q) {
+      return String(q.Indent_ID) === String(ind.Indent_ID) && String(q.Status) === 'PENDING';
+    });
+    var byId = {};
+    pending.forEach(function (q) { byId[String(q.Quotation_ID)] = q; });
+
+    var clean = list.map(function (q, i) {
+      var vn = resolveVendor_(q.vendorId, q.vendorName, actor);
+      if (!vn) throw new Error('Quotation ' + (i + 1) + ' has no vendor.');
+      if (num_(q.totalAmount, 0) <= 0) throw new Error('Quotation ' + (i + 1) + ' needs a total amount.');
+      var id = safeStr_(q.id);
+      if (id && !byId[id]) throw new Error('Quotation ' + (i + 1) + ' was already decided or removed. Reopen the indent.');
+      return { id: id, Vendor_Name: vn, Brand: safeStr_(q.brand), Price_Per_Unit: num_(q.pricePerUnit, 0),
+               Quantity: safeStr_(q.quantity) || ind.Quantity, Total_Amount: num_(q.totalAmount, 0),
+               Delivery_Days: safeStr_(q.deliveryDays), Remarks: safeStr_(q.remarks) };
+    });
+
+    var t = now_(), changes = [], keep = {};
+    var FIELDS = ['Vendor_Name', 'Brand', 'Price_Per_Unit', 'Quantity', 'Total_Amount', 'Delivery_Days', 'Remarks'];
+    clean.forEach(function (q) {
+      if (!q.id) return;
+      keep[q.id] = true;
+      var old = byId[q.id], patch = {}, moved = false;
+      FIELDS.forEach(function (f) {
+        var a = old[f], b = q[f];
+        var same = (typeof b === 'number') ? num_(a, 0) === b : safeStr_(a) === safeStr_(b);
+        if (!same) { patch[f] = b; moved = true; }
+      });
+      if (!moved) return;
+      // worded before the write: update_ may patch the very object we read
+      changes.push(old.Vendor_Name + (patch.Total_Amount !== undefined
+        ? ' ' + num_(old.Total_Amount, 0) + ' → ' + q.Total_Amount : ' edited') +
+        (patch.Vendor_Name !== undefined ? ' (now ' + q.Vendor_Name + ')' : ''));
+      var v = findBy_(SH.VENDORS, 'Vendor_Name', q.Vendor_Name);
+      patch.Vendor_ID = v ? v.Vendor_ID : '';
+      update_(SH.QUOTES, old.__row, patch);
+    });
+    pending.forEach(function (q) {
+      if (keep[String(q.Quotation_ID)]) return;
+      update_(SH.QUOTES, q.__row, { Status: 'SUPERSEDED', Decided_By: actor.Name + ' (withdrawn)', Decided_At: t });
+      changes.push('removed ' + q.Vendor_Name);
+    });
+    var seq = readWhere_(SH.QUOTES, function (q) { return String(q.Indent_ID) === String(ind.Indent_ID); }).length;
+    var added = clean.filter(function (q) { return !q.id; }).map(function (q, i) {
+      var v = findBy_(SH.VENDORS, 'Vendor_Name', q.Vendor_Name);
+      changes.push('added ' + q.Vendor_Name + ' ' + q.Total_Amount);
+      return {
+        Quotation_ID: ind.Indent_ID + '-Q' + (seq + i + 1) + '-' + uuid_().slice(0, 4),
+        Indent_ID: ind.Indent_ID, Vendor_ID: v ? v.Vendor_ID : '', Vendor_Name: q.Vendor_Name,
+        Brand: q.Brand, Price_Per_Unit: q.Price_Per_Unit, Quantity: q.Quantity,
+        Total_Amount: q.Total_Amount, Delivery_Days: q.Delivery_Days, Remarks: q.Remarks,
+        Status: 'PENDING', Created_By: actor.Name, Created_At: t, Decided_By: '', Decided_At: ''
+      };
+    });
+    if (added.length) insertMany_(SH.QUOTES, added);
+    if (!changes.length) return { changed: 0, quotations: clean.length };
+
+    logHistory_(ind.Indent_ID, 'ADMIN_APPROVAL', 'Quotations updated while waiting for approval: ' + changes.join('; '),
+      'PURCHASE', actor, ind.Status, ind.Status, { changes: changes, quotes: clean.length }, safeStr_(p.remarks));
+    return { changed: changes.length, quotations: clean.length, changes: changes };
   });
 }
 
@@ -978,6 +1142,14 @@ function adminDecision_(token, p) {
       if (!all.length) throw new Error('There are no pending quotations to approve.');
       var win = null;
       all.forEach(function (q) { if (String(q.Quotation_ID) === qid) win = q; });
+      /* The purchase team may edit quotations while they wait here, so what the
+         admin clicked must still be what is in the sheet: gone, or a different
+         amount, and the approval stops instead of approving something unseen. */
+      if (!win && qid) throw new Error('The purchase team has just changed these quotations. Reopen the indent and choose again.');
+      if (win && safeStr_(p.expectAmount) !== '' && num_(win.Total_Amount, 0) !== num_(p.expectAmount, 0)) {
+        throw new Error(win.Vendor_Name + '\'s quotation was just changed to ' + num_(win.Total_Amount, 0) +
+                        '. Reopen the indent and check it before approving.');
+      }
       if (!win) {
         if (all.length === 1) win = all[0];
         else throw new Error('Select which quotation you are approving.');

@@ -153,7 +153,8 @@ function portalInject_(out, gate) {
   var data = { boot: (gate && gate.boot) || null, info: (gate && gate.info) || portalInfo_() };
   var bad = new RegExp('[' + String.fromCharCode(60, 8232, 8233) + ']', 'g');   // < and the two JS line separators
   var js = JSON.stringify(data).replace(bad, function (c) { return String.fromCharCode(92) + 'u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
-  var tag = '<script>window.PORTAL=' + js + ';</script>' + portalPhotoTag_() + portalLangTag_();   // + profile photos, language (below)
+  var tag = '<script>window.PORTAL=' + js + ';</script>' + portalPhotoTag_() + portalLangTag_() +   // + profile photos, language (below)
+      (typeof portalCamTag_ === 'function' ? portalCamTag_() : '');   // + several photos per camera tap (GgmCamera.js)
   var html = out.getContent();
   html = /<head[^>]*>/i.test(html)
     ? html.replace(/<head[^>]*>/i, function (m) { return m + tag; })

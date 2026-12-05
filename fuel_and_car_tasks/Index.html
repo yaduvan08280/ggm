@@ -106,7 +106,11 @@
     .action-card::after { content: ''; position: absolute; right: -20px; bottom: -20px; width: 80px; height: 80px; background: rgba(255,255,255,0.15); border-radius: 50%; pointer-events: none; }
     .action-card::before { content: ''; position: absolute; left: -10px; top: -20px; width: 50px; height: 50px; background: rgba(255,255,255,0.1); border-radius: 50%; pointer-events: none; }
     .action-card.fuel { background: linear-gradient(135deg, #4F46E5, #3B82F6); color: #fff; } 
-    .action-card.service { background: linear-gradient(135deg, #E11D48, #F43F5E); color: #fff; } 
+    .action-card.service { background: linear-gradient(135deg, #E11D48, #F43F5E); color: #fff; }
+    .action-card.delegate { display: none; background: linear-gradient(135deg, #059669, #10B981); color: #fff; }
+    .action-cards.has-dt { grid-template-columns: 1fr 1fr 1fr; }
+    .action-cards.has-dt .action-card.delegate { display: flex; }
+    @media (max-width: 600px) { .action-cards.has-dt { gap: 10px; } .action-cards.has-dt .action-card { padding: 14px 8px; gap: 6px; flex-direction: column; } .action-cards.has-dt .ac-text { font-size: 13px; text-align: center; } }
     .action-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 12px 25px rgba(0,0,0,0.15); } 
     .action-card:active { transform: scale(0.95); transition: 0.1s; } 
     .ac-icon { font-size: 22px; } 
@@ -654,6 +658,52 @@
 
     .task-v-card .task-v-sub { font-size: 11px; font-weight: 700; opacity: .85; margin-top: 4px; }
 
+    /* ── DELEGATED TASKS ── */
+    .side-item.side-sub { padding: 10px 16px 10px 30px; font-size: 14px; margin-top: -4px; }
+    .side-item.side-sub i { font-size: 15px; }
+    .dt-switch { display: flex; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 18px; }
+    .dt-switch button { flex: 1; border: 0; background: transparent; padding: 10px 8px; border-radius: 10px; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .dt-switch button.on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+    .dt-switch .dt-count { background: var(--danger); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; }
+    @media (min-width: 1024px) { .dt-switch { display: none; } }
+    .dt-new { background: var(--primary); color: #fff; border: 0; border-radius: 12px; padding: 10px 16px; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .dt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+    .dt-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 20px; padding: 7px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .dt-chip.on { background: var(--primary-bg); color: var(--primary); border-color: transparent; }
+    .dt-bar .select-input { padding: 8px 12px; font-size: 13px; max-width: 190px; }
+    .dt-list { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+    @media (max-width: 700px) { .dt-list { grid-template-columns: 1fr; } }
+    .dt-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px; }
+    .dt-card.late { border-color: var(--danger); }
+    .dt-top { display: flex; align-items: center; gap: 8px; }
+    .dt-id { font-family: monospace; font-size: 12px; color: var(--text-muted); background: var(--surface2); border-radius: 6px; padding: 2px 7px; }
+    .dt-pill { margin-left: auto; font-size: 12px; font-weight: 800; border-radius: 20px; padding: 4px 11px; }
+    .dt-pill.pending { background: #FEF3C7; color: #92400E; }
+    .dt-pill.progress { background: var(--icon-blue); color: var(--text-blue); }
+    .dt-pill.done { background: var(--icon-green); color: var(--text-green); }
+    .dt-pill.cancelled { background: var(--surface2); color: var(--text-muted); text-decoration: line-through; }
+    .dt-task { font-size: 16px; font-weight: 700; color: var(--text-main); white-space: pre-wrap; word-break: break-word; }
+    .dt-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .dt-meta i { margin-right: 5px; }
+    .dt-meta .late { color: var(--danger); font-weight: 800; }
+    .dt-rem { font-size: 13px; background: var(--surface2); border-radius: 10px; padding: 8px 10px; color: var(--text-main); white-space: pre-wrap; word-break: break-word; }
+    .dt-rem b { color: var(--text-muted); font-weight: 700; margin-right: 4px; }
+    .dt-edit { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px dashed var(--border); padding-top: 10px; }
+    .dt-edit select, .dt-edit input { flex: 1 1 140px; padding: 9px 11px; font-size: 13px; }
+    .dt-edit button { border: 0; background: var(--primary); color: #fff; font-weight: 800; border-radius: 10px; padding: 9px 16px; cursor: pointer; }
+    .dt-edit button:disabled { opacity: .6; }
+    .dt-upd { font-size: 11px; color: var(--text-muted); }
+    .dt-edit button.dt-ghost { background: var(--surface2); color: var(--text-main); border: 1px solid var(--border); }
+    .dt-card.redo { border-color: #F59E0B; }
+    .dt-rem.redo { background: #FEF3C7; color: #92400E; }
+    .dt-redo-n { font-size: 11px; font-weight: 800; color: #B45309; background: #FEF3C7; border-radius: 6px; padding: 2px 7px; }
+    .dt-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dt-photo { font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-bg); border-radius: 8px; padding: 6px 10px; text-decoration: none; }
+    .dt-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .dt-thumb { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+    .dt-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .dt-thumb button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; cursor: pointer; }
+    .dt-modal-task { font-weight: 700; background: var(--surface2); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -789,6 +839,7 @@
     <nav class="side-links">
       <div class="side-item active" data-tab="home" onclick="switchTab('home')"><i class="fa-solid fa-chart-pie"></i> <span data-i18n="Dashboard">Dashboard</span></div>
       <div class="side-item" data-tab="tasks" onclick="switchTab('tasks')"><i class="fa-solid fa-list-check"></i> <span data-i18n="Tasks">Tasks</span><span class="nav-badge hide js-task-badge"></span></div>
+      <div class="side-item side-sub" data-tab="delegated" onclick="switchTab('delegated')"><i class="fa-solid fa-share-from-square"></i> <span data-i18n="Delegated Tasks">Delegated Tasks</span><span class="nav-badge hide js-dt-badge"></span></div>
       <div class="side-item" data-tab="fuel" onclick="switchTab('fuel')"><i class="fa-solid fa-gas-pump"></i> <span data-i18n="Fuel Logs">Fuel Logs</span></div>
       <div class="side-item" data-tab="service" onclick="switchTab('service')"><i class="fa-solid fa-wrench"></i> <span data-i18n="Maintenance">Maintenance</span></div>
       <div class="side-item" data-tab="data" onclick="switchTab('data')"><i class="fa-solid fa-table"></i> <span data-i18n="Data (Excel)">Data (Excel)</span></div>
@@ -830,6 +881,10 @@
           <button class="action-card fuel" onclick="openModal('fuelModal')">
             <i class="fa-solid fa-gas-pump ac-icon"></i>
             <span class="ac-text" data-i18n="Fuel">Fuel</span>
+          </button>
+          <button class="action-card delegate" id="dtHeadBtn" onclick="openDtModal()">
+            <i class="fa-solid fa-share-from-square ac-icon"></i>
+            <span class="ac-text" data-i18n="Delegate Task">Delegate Task</span>
           </button>
           <button class="action-card service" onclick="openModal('serviceModal')">
             <i class="fa-solid fa-wrench ac-icon"></i>
@@ -923,9 +978,30 @@
           <div class="sec-header">
             <h2 class="sec-title" data-i18n="Fleet Tasks Checklist">Fleet Tasks Checklist</h2>
           </div>
+          <div class="dt-switch">
+            <button class="on" onclick="switchTab('tasks')"><i class="fa-solid fa-list-check"></i> <span data-i18n="Checklist">Checklist</span></button>
+            <button onclick="switchTab('delegated')"><i class="fa-solid fa-share-from-square"></i> <span data-i18n="Delegated Tasks">Delegated Tasks</span><span class="dt-count js-dt-count" style="display:none"></span></button>
+          </div>
           <div id="taskViewsContainer">
              <!-- Dynamic content here -->
           </div>
+        </section>
+
+        <!-- DELEGATED TASKS (Delegated.js) -->
+        <section id="sec-delegated" class="sec">
+          <div class="dt-switch">
+            <button onclick="switchTab('tasks')"><i class="fa-solid fa-list-check"></i> <span data-i18n="Checklist">Checklist</span></button>
+            <button class="on" onclick="switchTab('delegated')"><i class="fa-solid fa-share-from-square"></i> <span data-i18n="Delegated Tasks">Delegated Tasks</span><span class="dt-count js-dt-count" style="display:none"></span></button>
+          </div>
+          <div class="sec-header">
+            <div class="sec-title-group">
+              <h2 class="sec-title" data-i18n="Delegated Tasks">Delegated Tasks</h2>
+              <span class="badge" id="dtCount">0</span>
+            </div>
+            <button class="dt-new" id="dtNewBtn" style="display:none" onclick="openDtModal()"><i class="fa-solid fa-plus"></i> <span data-i18n="New Task">New Task</span></button>
+          </div>
+          <div class="dt-bar" id="dtBar"></div>
+          <div class="dt-list" id="dtList"></div>
         </section>
 
         <section id="sec-fuel" class="sec">
@@ -1119,7 +1195,7 @@
             <div class="file-btn" id="f_dropzone">
               <i class="fa-solid fa-images"></i> <span data-i18n="Select Image(s)">Select Image(s)</span>
             </div>
-            <input type="file" accept="image/*" multiple id="f_photo" required onchange="handleFile(this, 'f_filename', 'f_dropzone')">
+            <input type="file" accept="image/*" multiple data-ggmmax="4" id="f_photo" required onchange="handleFile(this, 'f_filename', 'f_dropzone')">
           </div>
           <div class="file-name" id="f_filename">
             <i class="fa-solid fa-check-circle"></i> File attached
@@ -1176,7 +1252,7 @@
             <div class="file-btn" id="s_dropzone">
               <i class="fa-solid fa-images"></i> <span data-i18n="Select Image(s)">Select Image(s)</span>
             </div>
-            <input type="file" accept="image/*" multiple id="s_photo" required onchange="handleFile(this, 's_filename', 's_dropzone')">
+            <input type="file" accept="image/*" multiple data-ggmmax="4" id="s_photo" required onchange="handleFile(this, 's_filename', 's_dropzone')">
           </div>
           <div class="file-name" id="s_filename">
             <i class="fa-solid fa-check-circle"></i> File attached
@@ -1186,6 +1262,85 @@
         <button type="submit" class="btn-submit" id="s_btn">
           <i class="fa-solid fa-paper-plane"></i> <span data-i18n="Save Entry">Save Entry</span>
         </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW DELEGATED TASK -->
+  <div class="modal-overlay" id="dtModal">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="Give a Task">Give a Task</h3>
+        <button class="modal-close" type="button" onclick="closeModal('dtModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="dtForm" onsubmit="saveDtTask(event)">
+        <div class="form-group">
+          <label class="form-label" data-i18n="Car *">Car *</label>
+          <select class="form-select" id="dt_car" required></select>
+        </div>
+        <div class="form-group" id="dt_driver_grp">
+          <label class="form-label" data-i18n="Driver *">Driver *</label>
+          <select class="form-select" id="dt_driver" required></select>
+        </div>
+        <div class="dt-rem" id="dt_all_note" style="display:none; margin-bottom:14px"><i class="fa-solid fa-users"></i> <span data-i18n="Your task goes to all drivers. An admin will verify it.">Your task goes to all drivers. An admin will verify it.</span></div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Task *">Task *</label>
+          <textarea class="form-input" id="dt_task" rows="3" maxlength="500" required placeholder="e.g. Get the AC checked at the service centre"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Due date *">Due date *</label>
+          <input type="date" class="form-input" id="dt_due" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Note for the driver">Note for the driver</label>
+          <input class="form-input" id="dt_note" maxlength="500" placeholder="optional">
+        </div>
+        <button type="submit" class="btn-submit" id="dt_btn"><i class="fa-solid fa-paper-plane"></i> <span data-i18n="Give Task">Give Task</span></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DRIVER MARKS A DELEGATED TASK DONE -->
+  <div class="modal-overlay" id="dtDoneModal">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="Mark Task Done">Mark Task Done</h3>
+        <button class="modal-close" type="button" onclick="closeModal('dtDoneModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="saveDtDone(event)">
+        <div class="dt-modal-task" id="dtdn_task"></div>
+        <div class="dt-rem redo" id="dtdn_all" style="display:none; margin-bottom:14px"><i class="fa-solid fa-users"></i> <span data-i18n="This closes the task for every driver.">This closes the task for every driver.</span></div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Photos (optional, max 4)">Photos (optional, max 4)</label>
+          <div class="file-upload">
+            <div class="file-btn" id="dtdn_drop"><i class="fa-solid fa-camera"></i> Add photos</div>
+            <input type="file" accept="image/*" multiple data-ggmmax="4" id="dtdn_file" onchange="dtPickPhotos(this)">
+          </div>
+          <div class="dt-thumbs" id="dtdn_thumbs"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Remark (optional)">Remark (optional)</label>
+          <input class="form-input" id="dtdn_remark" maxlength="500">
+        </div>
+        <button type="submit" class="btn-submit" id="dtdn_btn" style="background:var(--text-green)"><i class="fa-solid fa-check"></i> <span data-i18n="Mark done">Mark done</span></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN SENDS A DELEGATED TASK BACK -->
+  <div class="modal-overlay" id="dtRedoModal">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 class="modal-title" data-i18n="Send back for redo">Send back for redo</h3>
+        <button class="modal-close" type="button" onclick="closeModal('dtRedoModal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="saveDtRedo(event)">
+        <div class="dt-modal-task" id="dtrd_task"></div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="Why must it be redone? *">Why must it be redone? *</label>
+          <textarea class="form-input" id="dtrd_remark" rows="3" maxlength="500" required></textarea>
+        </div>
+        <button type="submit" class="btn-submit" id="dtrd_btn" style="background:var(--danger)"><i class="fa-solid fa-rotate-left"></i> <span data-i18n="Redo">Redo</span></button>
       </form>
     </div>
   </div>
@@ -1646,6 +1801,7 @@
       SERVICE_CONFIG = data.serviceConfig || {};
       TASK_LOG = data.taskLog || [];
       PEOPLE = data.people || [];
+      DT_DATA = data.delegated || null; FORM_VEHICLES_DT = data.formVehicles || FORM_VEHICLES_DT; renderDelegated(true);
       FORM_DRIVERS = data.formDrivers || FORM_DRIVERS;
       SERVER_DATE = data.serverDate || SERVER_DATE;
       APP_VER = data.version || APP_VER;
@@ -1682,6 +1838,7 @@
       SERVICE_CONFIG = data.serviceConfig || {};
       TASK_LOG = data.taskLog || [];
       PEOPLE = data.people || [];
+      DT_DATA = data.delegated || null; FORM_VEHICLES_DT = data.formVehicles || []; renderDelegated();
       FORM_DRIVERS = data.formDrivers || [];
       
       const sel = document.getElementById('driverSel'); 
@@ -3271,7 +3428,8 @@
   function switchTab(tabId) {
     ACTIVE_TAB = tabId;
     document.querySelectorAll('.side-item, .nav-item').forEach(n => n.classList.remove('active')); 
-    document.querySelectorAll(`[data-tab="${tabId}"]`).forEach(n => n.classList.add('active')); 
+    document.querySelectorAll(`[data-tab="${tabId}"]`).forEach(n => n.classList.add('active'));
+    if (tabId === 'delegated') document.querySelectorAll('.nav-item[data-tab="tasks"]').forEach(n => n.classList.add('active'));
     document.querySelectorAll('.sec').forEach(s => s.classList.remove('active')); 
     document.getElementById('sec-' + tabId).classList.add('active'); 
     scrollContainer.scrollTo({ top: 0, behavior: 'smooth' }); 
@@ -3452,6 +3610,239 @@
       })
       .submitServiceForm(payload);
   }
+
+  // ─── DELEGATED TASKS (server: Delegated.js) ─────────────────────
+  // Pending → driver "Mark done" (+ photos) → Done → admin "Verified" or "Redo" (remark required → Pending again)
+  Object.assign(translations, {
+    "Delegated Tasks": "सौंपे गए काम", "Checklist": "चेकलिस्ट", "New Task": "नया काम",
+    "Give a Task": "काम सौंपें", "Give Task": "काम सौंपें", "Car *": "गाड़ी *", "Driver *": "ड्राइवर *",
+    "Task *": "काम *", "Due date *": "आखिरी तारीख *", "Note for the driver": "ड्राइवर के लिए नोट",
+    "Pending": "बाकी", "Done": "पूरा", "Verified": "चेक हो गया", "Cancelled": "रद्द",
+    "Open": "चालू", "All": "सभी", "To verify": "चेक करना है", "Due": "तारीख", "Given by": "दिया", "Admin": "एडमिन",
+    "Your remark": "आपका रिमार्क", "Save": "सेव करें", "late": "लेट",
+    "No delegated tasks here.": "यहाँ कोई सौंपा गया काम नहीं है।",
+    "Tasks the admins give you for a car show up here.": "एडमिन जो काम किसी गाड़ी के लिए देंगे, वो यहाँ दिखेंगे।",
+    "All drivers": "सभी ड्राइवर", "Mark done": "पूरा हो गया", "Delegate Task": "काम सौंपें",
+    "Done by": "पूरा किया", "Verified by": "चेक किया", "Redo": "दोबारा करें", "Cancel task": "काम रद्द करें",
+    "Waiting for admin to check": "एडमिन के चेक का इंतज़ार", "Photo": "फोटो",
+    "Your task goes to all drivers. An admin will verify it.": "आपका काम सभी ड्राइवरों को जाएगा। चेक एडमिन करेंगे।",
+    "Mark Task Done": "काम पूरा मार्क करें", "Photos (optional, max 4)": "फोटो (अगर हैं, ज़्यादा से ज़्यादा 4)",
+    "Remark (optional)": "रिमार्क (अगर कुछ लिखना है)", "Add photos": "फोटो जोड़ें",
+    "This closes the task for every driver.": "यह काम सभी ड्राइवरों के लिए बंद हो जाएगा।",
+    "Send back for redo": "दोबारा करने के लिए भेजें", "Why must it be redone? *": "दोबारा क्यों करना है? *"
+  });
+
+  let DT_DATA = null, FORM_VEHICLES_DT = [];
+  let DT_VIEW = { show: null, driver: 'ALL', car: 'ALL' };
+  let DT_ACT = null;               // { id } of the task in the Mark-done / Redo form
+  let DT_PHOTOS = [];              // compressed data: URLs waiting to be sent
+
+  function dtEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+  function dtDay(s) { const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; }
+  function dtOpen(x) { return x.status === 'Pending'; }
+  function dtLate(x) { const d = dtDay(x.due), n = dtDay(SERVER_DATE); return dtOpen(x) && d !== null && n !== null && d < n; }
+  function dtPillCls(st) { return st === 'Verified' ? 'done' : st === 'Done' ? 'progress' : st === 'Cancelled' ? 'cancelled' : 'pending'; }
+  function dtFind(id) { return ((DT_DATA && DT_DATA.tasks) || []).find(x => x.id === id); }
+  // "All drivers" tasks keep one remark line per driver: "Harshit Jain: text"
+  function dtMyLine(cell) { const tag = ((USER && USER.name) || '') + ': '; const l = String(cell || '').split('\n').find(x => x.indexOf(tag) === 0); return l ? l.slice(tag.length) : ''; }
+  function dtOthers(cell) { const tag = ((USER && USER.name) || '') + ': '; return String(cell || '').split('\n').filter(x => x && x.indexOf(tag) !== 0).join('\n'); }
+
+  /** Red counts — driver: their open tasks; admin: tasks waiting to be verified. */
+  function dtNeedsMe() {
+    const D = DT_DATA || {}, tasks = D.tasks || [];
+    if (D.canManage) return tasks.filter(x => x.status === 'Done').length;
+    if (D.isDriver) return tasks.filter(dtOpen).length;
+    return 0;
+  }
+  function dtBadges() {
+    const n = dtNeedsMe(), show = n > 0;
+    document.querySelectorAll('.js-dt-badge').forEach(el => { el.className = 'nav-badge js-dt-badge' + (show ? '' : ' hide'); el.textContent = show ? (n > 99 ? '99+' : n) : ''; });
+    document.querySelectorAll('.js-dt-count').forEach(el => { el.style.display = show ? '' : 'none'; el.textContent = n; });
+  }
+
+  function renderDelegated(silent) {
+    dtBadges();
+    const list = document.getElementById('dtList'), bar = document.getElementById('dtBar');
+    if (!list) return;
+    // a background refresh never wipes a remark someone is typing
+    if (silent && document.activeElement && document.activeElement.closest && document.activeElement.closest('#dtList')) return;
+    const D = DT_DATA || { tasks: [], canManage: false, isDriver: false };
+    document.getElementById('dtNewBtn').style.display = D.canCreate ? '' : 'none';
+    document.querySelectorAll('.action-cards').forEach(el => el.classList.toggle('has-dt', !!D.canCreate));   // header "Delegate Task" (admins + drivers)
+
+    const all = D.tasks || [];
+    const filters = D.canManage
+      ? [['verify', 'To verify', x => x.status === 'Done'], ['open', 'Open', dtOpen], ['Verified', 'Verified', x => x.status === 'Verified'], ['all', 'All', () => true]]
+      : [['open', 'Open', dtOpen], ['done', 'Done', x => x.status === 'Done' || x.status === 'Verified'], ['all', 'All', () => true]];
+    if (!DT_VIEW.show || !filters.some(f => f[0] === DT_VIEW.show)) {
+      DT_VIEW.show = D.canManage && all.some(x => x.status === 'Done') ? 'verify' : 'open';
+    }
+    const drivers = [...new Set(all.map(x => x.driver).filter(Boolean))].sort();
+    const cars = [...new Set(all.map(x => x.car).filter(Boolean))].sort();
+    let b = filters.map(f => `<button class="dt-chip ${DT_VIEW.show === f[0] ? 'on' : ''}" onclick="DT_VIEW.show='${f[0]}';renderDelegated()">${t(f[1])} · ${all.filter(f[2]).length}</button>`).join('');
+    if (!D.isDriver && drivers.length > 1) b += `<div class="select-wrapper"><select class="select-input" onchange="DT_VIEW.driver=this.value;renderDelegated()"><option value="ALL">${t('All Drivers')}</option>${drivers.map(d => `<option ${DT_VIEW.driver === d ? 'selected' : ''} value="${dtEsc(d)}">${dtEsc(d)}</option>`).join('')}</select><i class="fa-solid fa-chevron-down"></i></div>`;
+    if (cars.length > 1) b += `<div class="select-wrapper"><select class="select-input" onchange="DT_VIEW.car=this.value;renderDelegated()"><option value="ALL">${t('All Vehicles')}</option>${cars.map(c => `<option ${DT_VIEW.car === c ? 'selected' : ''} value="${dtEsc(c)}">${dtEsc(getVName(c))}</option>`).join('')}</select><i class="fa-solid fa-chevron-down"></i></div>`;
+    bar.innerHTML = b;
+
+    const keep = filters.find(f => f[0] === DT_VIEW.show)[2];
+    let rows = all.filter(keep);
+    if (DT_VIEW.driver !== 'ALL') rows = rows.filter(x => x.driver === DT_VIEW.driver);
+    if (DT_VIEW.car !== 'ALL') rows = rows.filter(x => x.car === DT_VIEW.car);
+    if (DT_VIEW.show === 'open') rows.sort((a, c) => (dtDay(a.due) || 0) - (dtDay(c.due) || 0));   // soonest due first
+    document.getElementById('dtCount').textContent = rows.length;
+
+    if (!rows.length) {
+      list.innerHTML = `<div class="tv-empty" style="grid-column:1/-1"><div class="tv-empty-ic green"><i class="fa-solid fa-check"></i></div>
+        <div class="tv-empty-txt">${t('No delegated tasks here.')}</div>
+        ${D.isDriver ? `<div class="tv-empty-sub">${t('Tasks the admins give you for a car show up here.')}</div>` : ''}</div>`;
+      return;
+    }
+    list.innerHTML = rows.map(x => dtCard(x, D)).join('');
+  }
+
+  function dtCard(x, D) {
+    const late = dtLate(x), id = dtEsc(x.id);
+    const redoNote = /^Redo: /.test(x.adminRemark || '') && dtOpen(x);
+    let act = '';
+    if (D.canManage) {
+      if (x.status === 'Done') act = `<div class="dt-edit">
+          <button style="background:var(--text-green)" onclick="dtVerify('${id}', this)"><i class="fa-solid fa-circle-check"></i> ${t('Verified')}</button>
+          <button style="background:var(--danger)" onclick="openDtRedo('${id}')"><i class="fa-solid fa-rotate-left"></i> ${t('Redo')}</button></div>`;
+      else if (x.status === 'Verified') act = `<div class="dt-edit"><button class="dt-ghost" onclick="openDtRedo('${id}')"><i class="fa-solid fa-rotate-left"></i> ${t('Redo')}</button></div>`;
+      else if (dtOpen(x)) act = `<div class="dt-edit"><button class="dt-ghost" onclick="dtCancel('${id}', this)"><i class="fa-solid fa-ban"></i> ${t('Cancel task')}</button></div>`;
+    } else if (D.isDriver && x.status !== 'Cancelled') {
+      const mine = x.forAll ? dtMyLine(x.driverRemark) : x.driverRemark;
+      act = `<div class="dt-edit">
+          <input class="form-input" id="dtd_${id}" maxlength="500" placeholder="${t('Your remark')}" value="${dtEsc(mine)}">
+          <button class="dt-ghost" onclick="dtSaveRemark('${id}', this)">${t('Save')}</button>
+          ${dtOpen(x) ? `<button style="background:var(--text-green)" onclick="openDtDone('${id}')"><i class="fa-solid fa-check"></i> ${t('Mark done')}</button>` : ''}</div>`;
+    }
+    const photos = (x.photos || []).map((u, i) => `<a class="dt-photo" href="${dtEsc(u)}" target="_blank" rel="noopener"><i class="fa-solid fa-image"></i> ${t('Photo')} ${i + 1}</a>`).join('');
+    return `<div class="dt-card ${late ? 'late' : ''} ${redoNote ? 'redo' : ''}">
+        <div class="dt-top"><span class="dt-id">${id}</span>${x.redo ? `<span class="dt-redo-n">${t('Redo')} ×${x.redo}</span>` : ''}<span class="dt-pill ${dtPillCls(x.status)}">${t(x.status)}</span></div>
+        <div class="dt-task">${dtEsc(x.task)}</div>
+        <div class="dt-meta">
+          <span><i class="fa-solid fa-car-side"></i>${dtEsc(getVName(x.car))}</span>
+          ${D.isDriver && !x.forAll ? '' : `<span><i class="fa-solid fa-${x.forAll ? 'users' : 'user'}"></i>${x.forAll ? t('All drivers') : dtEsc(x.driver)}</span>`}
+          <span class="${late ? 'late' : ''}"><i class="fa-solid fa-calendar-day"></i>${t('Due')} ${dtEsc(x.due)}${late ? ' · ' + t('late') : ''}</span>
+          <span><i class="fa-solid fa-user-tie"></i>${t('Given by')} ${dtEsc(x.givenBy)}</span>
+          ${x.doneBy && x.status !== 'Pending' ? `<span style="color:var(--text-green)"><i class="fa-solid fa-circle-check"></i>${t('Done by')} ${dtEsc(x.doneBy)}</span>` : ''}
+          ${x.verifiedBy && x.status === 'Verified' ? `<span style="color:var(--text-green)"><i class="fa-solid fa-shield-halved"></i>${t('Verified by')} ${dtEsc(x.verifiedBy)}</span>` : ''}
+        </div>
+        ${x.adminRemark ? `<div class="dt-rem ${redoNote ? 'redo' : ''}"><b>${t('Admin')}:</b>${dtEsc(x.adminRemark)}</div>` : ''}
+        ${x.driverRemark && !D.isDriver ? `<div class="dt-rem">${x.forAll ? '' : `<b>${dtEsc(x.driver)}:</b>`}${dtEsc(x.driverRemark)}</div>` : ''}
+        ${x.forAll && D.isDriver && dtOthers(x.driverRemark) ? `<div class="dt-rem">${dtEsc(dtOthers(x.driverRemark))}</div>` : ''}
+        ${photos ? `<div class="dt-photos">${photos}</div>` : ''}
+        ${D.isDriver && x.status === 'Done' ? `<div class="dt-upd"><i class="fa-solid fa-hourglass-half"></i> ${t('Waiting for admin to check')}</div>` : ''}
+        ${act}
+        ${x.updatedAt ? `<div class="dt-upd">${dtEsc(x.updatedBy)} · ${dtEsc(x.updatedAt)}</div>` : ''}
+      </div>`;
+  }
+
+  // ── Give a task (admins) ──
+  function openDtModal() {
+    const D = DT_DATA || {};
+    const cars = [...new Set([...(FORM_VEHICLES_DT || []), ...TASKS.map(x => x.car)].filter(Boolean))].sort();
+    document.getElementById('dt_car').innerHTML = '<option value="" disabled selected>...Select...</option>' + cars.map(c => `<option value="${dtEsc(c)}">${dtEsc(c)}</option>`).join('');
+    document.getElementById('dt_driver').innerHTML = '<option value="" disabled selected>...Select...</option>'
+      + (D.drivers && D.drivers.length > 1 ? `<option value="*ALL*">${t('All drivers')} (${D.drivers.length})</option>` : '')
+      + (D.drivers || []).map(d => `<option value="${dtEsc(d.login)}">${dtEsc(d.name)}</option>`).join('');
+    if (!D.canManage) {                         // a driver's task always goes to all drivers
+      document.getElementById('dt_driver').innerHTML = `<option value="*ALL*" selected>${t('All drivers')}</option>`;
+    }
+    document.getElementById('dt_driver_grp').style.display = D.canManage ? '' : 'none';
+    document.getElementById('dt_all_note').style.display = D.canManage ? 'none' : '';
+    document.getElementById('dt_task').value = ''; document.getElementById('dt_note').value = '';
+    const n = new Date();
+    document.getElementById('dt_due').value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    openModal('dtModal');
+  }
+
+  function saveDtTask(e) {
+    e.preventDefault();
+    const btn = document.getElementById('dt_btn'), old = btn.innerHTML;
+    const due = document.getElementById('dt_due').value.split('-').reverse().join('/');
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner spin"></i>';
+    google.script.run.withSuccessHandler(r => {
+      btn.disabled = false; btn.innerHTML = old;
+      if (!r || !r.success) { alert((r && r.message) || 'Could not save.'); return; }
+      closeModal('dtModal'); DT_VIEW.show = 'open'; silentRefresh();
+    }).withFailureHandler(err => { btn.disabled = false; btn.innerHTML = old; alert(err.message); })
+      .apiDelegatedCreate(TOKEN, { car: document.getElementById('dt_car').value, driverLogin: document.getElementById('dt_driver').value,
+        task: document.getElementById('dt_task').value, due: due, remark: document.getElementById('dt_note').value });
+  }
+
+  // ── Mark done (drivers): optional photos + remark ──
+  function openDtDone(id) {
+    const x = dtFind(id); if (!x) return;
+    DT_ACT = { id }; DT_PHOTOS = [];
+    document.getElementById('dtdn_task').textContent = x.task;
+    document.getElementById('dtdn_all').style.display = x.forAll ? '' : 'none';
+    document.getElementById('dtdn_remark').value = x.forAll ? dtMyLine(x.driverRemark) : (x.driverRemark || '');
+    document.getElementById('dtdn_file').value = '';
+    dtPaintPhotos();
+    openModal('dtDoneModal');
+  }
+  async function dtPickPhotos(input) {
+    const files = [...input.files].slice(0, 4 - DT_PHOTOS.length);
+    input.value = '';
+    const dz = document.getElementById('dtdn_drop'); dz.innerHTML = '<i class="fa-solid fa-spinner spin"></i>';
+    for (const f of files) DT_PHOTOS.push(await compressImage(f));
+    dtPaintPhotos();
+  }
+  function dtPaintPhotos() {
+    document.getElementById('dtdn_thumbs').innerHTML = DT_PHOTOS.map((p, i) =>
+      `<div class="dt-thumb"><img src="${p}"><button type="button" onclick="DT_PHOTOS.splice(${i},1);dtPaintPhotos()"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+    const dz = document.getElementById('dtdn_drop');
+    dz.innerHTML = `<i class="fa-solid fa-camera"></i> ${t('Add photos')} (${DT_PHOTOS.length}/4)`;
+    dz.parentElement.style.display = DT_PHOTOS.length >= 4 ? 'none' : '';
+  }
+  function saveDtDone(e) {
+    e.preventDefault();
+    const btn = document.getElementById('dtdn_btn'), old = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner spin"></i>';
+    google.script.run.withSuccessHandler(r => {
+      btn.disabled = false; btn.innerHTML = old;
+      if (!r || !r.success) { alert((r && r.message) || 'Could not save.'); silentRefresh(); return; }
+      DT_PHOTOS = []; closeModal('dtDoneModal'); silentRefresh();
+    }).withFailureHandler(err => { btn.disabled = false; btn.innerHTML = old; alert(err.message); })
+      .apiDelegatedDone(TOKEN, DT_ACT.id, document.getElementById('dtdn_remark').value, DT_PHOTOS);
+  }
+
+  // ── Verified / Redo / Cancel (admins) ──
+  function openDtRedo(id) {
+    const x = dtFind(id); if (!x) return;
+    DT_ACT = { id };
+    document.getElementById('dtrd_task').textContent = x.task;
+    document.getElementById('dtrd_remark').value = '';
+    openModal('dtRedoModal');
+    setTimeout(() => document.getElementById('dtrd_remark').focus(), 50);
+  }
+  function saveDtRedo(e) {
+    e.preventDefault();
+    const remark = document.getElementById('dtrd_remark').value.trim();
+    if (!remark) { alert(t('Why must it be redone? *')); return; }
+    const btn = document.getElementById('dtrd_btn'), old = btn.innerHTML;
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner spin"></i>';
+    google.script.run.withSuccessHandler(r => {
+      btn.disabled = false; btn.innerHTML = old;
+      if (!r || !r.success) { alert((r && r.message) || 'Could not save.'); return; }
+      closeModal('dtRedoModal'); silentRefresh();
+    }).withFailureHandler(err => { btn.disabled = false; btn.innerHTML = old; alert(err.message); })
+      .apiDelegatedRedo(TOKEN, DT_ACT.id, remark);
+  }
+
+  function dtRun(btn, fn, args) {
+    btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<i class="fa-solid fa-spinner spin"></i>';
+    google.script.run.withSuccessHandler(r => {
+      btn.disabled = false; btn.innerHTML = old;
+      if (!r || !r.success) { alert((r && r.message) || 'Could not save.'); silentRefresh(); return; }
+      btn.blur(); silentRefresh();
+    }).withFailureHandler(err => { btn.disabled = false; btn.innerHTML = old; alert(err.message); })[fn](...args);
+  }
+  function dtVerify(id, btn) { dtRun(btn, 'apiDelegatedVerify', [TOKEN, id]); }
+  function dtCancel(id, btn) { if (confirm(t('Cancel task') + '?')) dtRun(btn, 'apiDelegatedCancel', [TOKEN, id]); }
+  function dtSaveRemark(id, btn) { dtRun(btn, 'apiDelegatedRemark', [TOKEN, id, document.getElementById('dtd_' + id).value]); }
 </script>
 
 </body>

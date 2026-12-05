@@ -266,6 +266,7 @@
     .attach-option-btn:active .attach-icon-circle { transform: scale(0.92); }
     .attach-icon-circle { width: 44px; height: 44px; border-radius: 50%; margin: 0 auto; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; transition: transform 0.15s ease; }
     .staged-attachment-chip { display: flex; align-items: center; gap: 6px; max-width: 100%; background: var(--app-bg); border: 1px solid var(--card-border); border-radius: 20px; padding: 5px 10px 5px 10px; font-size: 0.78rem; }
+    .staged-attachment-chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; flex: none; }
     .staged-attachment-chip .chip-remove { cursor: pointer; color: #dc3545; font-weight: bold; line-height: 1; padding-left: 2px; }
 
     .mobile-bottom-nav { display: none; }
@@ -804,18 +805,18 @@
           <div class="mb-3">
             <label class="form-label small fw-bold text-muted">Attachments <span class="text-muted fw-normal">(Max 3, up to 50MB each)</span></label>
             <div class="position-relative">
-              <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 w-100 py-2" id="btnOpenAttachMenu" onclick="toggleAttachMenu()"><i class="bi bi-paperclip"></i> Add Attachment</button>
+              <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 w-100 py-2" id="btnOpenAttachMenu" onclick="toggleAttachMenu('new')"><i class="bi bi-paperclip"></i> Add Attachment</button>
               <div id="attachMenuPopover" class="attach-menu-popover d-none">
                 <div class="row g-1 text-center justify-content-center">
-                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('camera')"><span class="attach-icon-circle bg-danger-subtle text-danger"><i class="bi bi-camera-fill"></i></span><small>Camera</small></button></div>
-                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('gallery')"><span class="attach-icon-circle bg-primary-subtle text-primary"><i class="bi bi-images"></i></span><small>Photos</small></button></div>
-                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('document')"><span class="attach-icon-circle bg-info-subtle text-info"><i class="bi bi-file-earmark-fill"></i></span><small>Files</small></button></div>
+                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('camera', 'new')"><span class="attach-icon-circle bg-danger-subtle text-danger"><i class="bi bi-camera-fill"></i></span><small>Camera</small></button></div>
+                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('gallery', 'new')"><span class="attach-icon-circle bg-primary-subtle text-primary"><i class="bi bi-images"></i></span><small>Photos</small></button></div>
+                  <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('document', 'new')"><span class="attach-icon-circle bg-info-subtle text-info"><i class="bi bi-file-earmark-fill"></i></span><small>Files</small></button></div>
                 </div>
               </div>
             </div>
-            <input type="file" id="fileInputCamera" accept="image/*" capture="environment" class="d-none" onchange="handleFileSelection(event)">
-            <input type="file" id="fileInputGallery" accept="image/*" multiple class="d-none" onchange="handleFileSelection(event)">
-            <input type="file" id="fileInputDocument" multiple class="d-none" onchange="handleFileSelection(event)">
+            <input type="file" id="fileInputCamera" accept="image/*" capture="environment" multiple data-ggmmax="3" class="d-none" onchange="handleFileSelection(event)">
+            <input type="file" id="fileInputGallery" accept="image/*" multiple data-ggmcam="off" class="d-none" onchange="handleFileSelection(event)">
+            <input type="file" id="fileInputDocument" multiple data-ggmcam="off" class="d-none" onchange="handleFileSelection(event)">
             <div id="stagedAttachmentsList" class="d-flex flex-wrap gap-2 mt-2"></div>
           </div>
           <div class="mb-4">
@@ -849,7 +850,21 @@
         <div class="mb-3"><label class="form-label small fw-bold text-muted">Task ID</label><input type="text" class="form-control form-control-sm bg-light border-0" id="editTaskIdDisplay" disabled></div>
         <div class="mb-3"><label class="form-label small fw-bold text-muted">Assignee</label><select class="form-select bg-light" id="editTaskDoer"><option value="" disabled>Loading doers...</option></select></div>
         <div class="mb-3"><label class="form-label small fw-bold text-muted">Task Description</label><textarea class="form-control bg-light" id="editTaskDesc" rows="3" placeholder="Task description..."></textarea></div>
-        <div class="mb-4"><label class="form-label small fw-bold text-muted">Due Date</label><input type="date" class="form-control bg-light" id="editTaskDate"></div>
+        <div class="mb-3"><label class="form-label small fw-bold text-muted">Due Date</label><input type="date" class="form-control bg-light" id="editTaskDate"></div>
+        <div class="mb-4">
+          <label class="form-label small fw-bold text-muted">Attachments <span class="text-muted fw-normal">(Max 3 · tap × to remove)</span></label>
+          <div class="position-relative">
+            <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 w-100 py-2" onclick="toggleAttachMenu('edit')"><i class="bi bi-paperclip"></i> Add Attachment</button>
+            <div id="attachMenuPopoverEdit" class="attach-menu-popover d-none">
+              <div class="row g-1 text-center justify-content-center">
+                <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('camera', 'edit')"><span class="attach-icon-circle bg-danger-subtle text-danger"><i class="bi bi-camera-fill"></i></span><small>Camera</small></button></div>
+                <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('gallery', 'edit')"><span class="attach-icon-circle bg-primary-subtle text-primary"><i class="bi bi-images"></i></span><small>Photos</small></button></div>
+                <div class="col-4"><button type="button" class="attach-option-btn" onclick="triggerAttachInput('document', 'edit')"><span class="attach-icon-circle bg-info-subtle text-info"><i class="bi bi-file-earmark-fill"></i></span><small>Files</small></button></div>
+              </div>
+            </div>
+          </div>
+          <div id="editAttachmentsList" class="d-flex flex-wrap gap-2 mt-2"></div>
+        </div>
         <button class="btn btn-warning w-100 py-2 fw-bold shadow-sm text-dark rounded-3" id="btnSaveEdit" onclick="submitEditTask()"><i class="bi bi-save2-fill me-2"></i>Save Changes</button>
       </div>
     </div>
@@ -1936,6 +1951,7 @@ function renderLeaveView() {
                     <span class="fw-bold fs-6 text-dark name-truncate">${l.employee}</span>
                     ${badge}
                 </div>
+                <div class="text-muted small mb-1"><i class="bi bi-clock-history"></i> Applied: <strong>${leaveAppliedAt_(l.timestamp)}</strong></div>
                 <div class="text-muted small mb-2"><i class="bi bi-person-badge"></i> Rep: ${l.reportingTo} | Type: <strong>${l.leaveType}</strong></div>
                 <div class="d-flex gap-2 text-primary small fw-bold bg-light p-2 rounded mb-2 border flex-wrap">
                     <div class="date-grid-item"><i class="bi bi-calendar"></i> ${l.startDate}</div> <div><i class="bi bi-arrow-right"></i></div> <div class="date-grid-item"><i class="bi bi-calendar-fill"></i> ${l.endDate}</div>
@@ -1946,11 +1962,21 @@ function renderLeaveView() {
                 <div class="d-flex gap-2 mt-auto border-top pt-3">
                     <button class="btn btn-sm btn-success flex-fill fw-bold shadow-sm" onclick="actionLeave(${l.rowNum}, 'Approved')"><i class="bi bi-check-lg"></i> Approve</button>
                     <button class="btn btn-sm btn-danger flex-fill fw-bold shadow-sm" onclick="actionLeave(${l.rowNum}, 'Rejected')"><i class="bi bi-x-lg"></i> Reject</button>
-                </div>` : (l.remark ? `<div class="small text-danger bg-danger-subtle p-2 rounded mt-auto" style="word-break: break-word;">Remark: ${l.remark}</div>` : '')}
+                </div>` : (leaveRemark_(l.remark) ? `<div class="small text-danger bg-danger-subtle p-2 rounded mt-auto" style="word-break: break-word;">Remark: ${leaveRemark_(l.remark)}</div>` : '')}
             </div>
         </div>`;
     }).join('');
 }
+
+// When the leave was applied for: the Leave sheet's Timestamp (column A, "dd/MM/yyyy HH:mm:ss") without the seconds.
+function leaveAppliedAt_(ts) {
+    const m = String(ts || '').trim().match(/^(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}):(\d{2})/);
+    if (!m) return ts || '—';
+    const h = Number(m[2]);
+    return m[1] + ', ' + (h % 12 || 12) + ':' + m[3] + (h < 12 ? ' am' : ' pm');
+}
+// "TRUE" was written by the Approve box (it has no text field) — not a real remark.
+function leaveRemark_(r) { r = String(r || '').trim(); return /^(true|false)$/i.test(r) ? '' : r; }
 
 window.actionLeave = function(rowNum, status) {
     Swal.fire({
@@ -1964,7 +1990,7 @@ window.actionLeave = function(rowNum, status) {
     }).then((result) => {
         if (result.isConfirmed) {
             Swal.fire({title: 'Updating...', allowOutsideClick: false, didOpen: () => Swal.showLoading()});
-            let remark = result.value || '';
+            let remark = typeof result.value === 'string' ? result.value : '';   // Approve has no text box: result.value is just true
             google.script.run.withSuccessHandler(res => {
                 if(res.success) { Swal.fire('Success!', `Leave ${status}`, 'success'); fetchData(true); }
                 else { Swal.fire('Error', res.error, 'error'); }
@@ -2216,13 +2242,24 @@ function renderScorecard() {
   }
 }
 
-function toggleAttachMenu() {
-    document.getElementById('attachMenuPopover').classList.toggle('d-none');
+/* Attachments (New Task and, since 24 Nov 2026, Edit Task). Every photo / file is ADDED to the list —
+   a second camera trip never replaces the first — and × takes one off. Max 3 per task.
+   Edit Task: editKeep = links the task already has, editStaged = new files; saved by editTask(..., att). */
+let ATT_TARGET = 'new', editKeep = [], editStaged = [], editOrigAtt = '';
+function attList_(tgt) { return tgt === 'edit' ? editStaged : stagedFiles; }
+function attCount_(tgt) { return tgt === 'edit' ? editKeep.length + editStaged.length : stagedFiles.length; }
+function toggleAttachMenu(target) {
+    ATT_TARGET = target || 'new';
+    document.getElementById(ATT_TARGET === 'edit' ? 'attachMenuPopoverEdit' : 'attachMenuPopover').classList.toggle('d-none');
 }
-function triggerAttachInput(type) {
-    toggleAttachMenu();
-    if(stagedFiles.length >= MAX_ATTACHMENTS) { Swal.fire('Limit Reached', 'Max 3 attachments allowed.', 'warning'); return; }
-    if(type==='camera') document.getElementById('fileInputCamera').click();
+function triggerAttachInput(type, target) {
+    ATT_TARGET = target || 'new';
+    document.getElementById(ATT_TARGET === 'edit' ? 'attachMenuPopoverEdit' : 'attachMenuPopover').classList.add('d-none');
+    const left = MAX_ATTACHMENTS - attCount_(ATT_TARGET) - stagingBusy;
+    if (left <= 0) { Swal.fire('Limit Reached', 'Max 3 attachments allowed. Remove one (×) to add another.', 'warning'); return; }
+    const cam = document.getElementById('fileInputCamera');
+    cam.setAttribute('data-ggmmax', String(left));   // the multi-photo camera stops at what still fits
+    if(type==='camera') cam.click();
     if(type==='gallery') document.getElementById('fileInputGallery').click();
     if(type==='document') document.getElementById('fileInputDocument').click();
 }
@@ -2231,22 +2268,45 @@ function handleFileSelection(e) {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
+    const tgt = ATT_TARGET;
     (async () => {
+        let skipped = 0;
         for (const file of files) {
-            if(stagedFiles.length + stagingBusy >= MAX_ATTACHMENTS) break;
+            if(attCount_(tgt) + stagingBusy >= MAX_ATTACHMENTS) { skipped++; continue; }
             if(file.size > 50 * 1024 * 1024) { Swal.fire('File too large', `${file.name} is larger than 50MB.`, 'error'); continue; }
             stagingBusy++;
-            try { stagedFiles.push(await GGMUpload.pack(file, adminToken())); renderStagedFiles(); }
+            try { attList_(tgt).push(await GGMUpload.pack(file, adminToken())); renderStagedFiles(); }
             catch (err) { Swal.fire('Upload failed', `${file.name}: ${String((err && err.message) || err)}`, 'error'); }
             finally { stagingBusy--; }
         }
+        if (skipped) Swal.fire('Limit Reached', `Max 3 attachments allowed — ${skipped} not added. Remove one (×) to add another.`, 'warning');
     })();
 }
+/** Drive file id from a Drive link (for a small preview picture). */
+function attDriveId_(url) { const m = String(url || '').match(/\/d\/([\w-]{20,})/) || String(url || '').match(/[?&]id=([\w-]{20,})/); return m ? m[1] : ''; }
+function attThumb_(src) {
+    return src ? `<img src="${src}" alt="" loading="lazy" onerror="this.outerHTML='<i class=&quot;bi bi-file-earmark-text text-primary&quot;></i>'">` : '<i class="bi bi-file-earmark-text text-primary"></i>';
+}
+function attPackedThumb_(f) {
+    if (f.fileId) return attThumb_('https://drive.google.com/thumbnail?id=' + f.fileId + '&sz=w120');
+    return /^image\//.test(f.mimeType || '') && f.base64 ? attThumb_('data:' + f.mimeType + ';base64,' + f.base64) : '<i class="bi bi-file-earmark-check text-success"></i>';
+}
+function attChip_(thumb, label, remove, open) {
+    return `<div class="staged-attachment-chip">${thumb} <span class="text-truncate" style="max-width:120px;${open ? 'cursor:pointer;text-decoration:underline;' : ''}" ${open ? `onclick="window.open('${open}', '_blank')" title="Open"` : ''}>${label}</span> <i class="bi bi-x-circle chip-remove" title="Remove" onclick="${remove}"></i></div>`;
+}
 function renderStagedFiles() {
-    const container = document.getElementById('stagedAttachmentsList');
-    container.innerHTML = stagedFiles.map((f, i) => `<div class="staged-attachment-chip"><i class="bi bi-file-earmark-check text-success"></i> <span class="text-truncate" style="max-width:120px;">${f.filename}</span> <i class="bi bi-x-circle chip-remove" onclick="removeStagedFile(${i})"></i></div>`).join('');
+    const box = document.getElementById('stagedAttachmentsList');
+    if (box) box.innerHTML = stagedFiles.map((f, i) => attChip_(attPackedThumb_(f), f.filename, `removeStagedFile(${i})`)).join('');
+    const eb = document.getElementById('editAttachmentsList');
+    if (eb) {
+        const html = editKeep.map((u, i) => { const id = attDriveId_(u); return attChip_(attThumb_(id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w120' : ''), 'File ' + (i + 1), `removeEditKeep(${i})`, u); })
+            .concat(editStaged.map((f, i) => attChip_(attPackedThumb_(f), f.filename + ' <span class="text-success">(new)</span>', `removeEditStaged(${i})`))).join('');
+        eb.innerHTML = html || '<span class="small text-muted">No attachments.</span>';
+    }
 }
 function removeStagedFile(idx) { stagedFiles.splice(idx, 1); renderStagedFiles(); }
+function removeEditKeep(idx) { editKeep.splice(idx, 1); renderStagedFiles(); }
+function removeEditStaged(idx) { editStaged.splice(idx, 1); renderStagedFiles(); }
 
 function openNewTaskModal() {
     document.getElementById('newTaskForm').reset();
@@ -2335,7 +2395,10 @@ window.openEditModal = function(taskId) {
         const d = String(t.dueObj.getDate()).padStart(2, '0');
         document.getElementById('editTaskDate').value = `${y}-${m}-${d}`;
     } else { document.getElementById('editTaskDate').value = ''; }
-    
+
+    editKeep = (t.attachments || []).slice(); editOrigAtt = editKeep.join(','); editStaged = [];   // the files given with the task: × removes, + adds
+    document.getElementById('attachMenuPopoverEdit').classList.add('d-none');
+    renderStagedFiles();
     new bootstrap.Modal(document.getElementById('editTaskModal')).show();
 };
 
@@ -2345,7 +2408,9 @@ window.submitEditTask = function() {
     const desc = document.getElementById('editTaskDesc').value;
     const due = document.getElementById('editTaskDate').value;
     let dueFmt = due ? due.split('-').reverse().join('/') : '';
-    
+    if(stagingBusy) { Swal.fire('Please wait', 'An attachment is still uploading.', 'info'); return; }
+    const att = (editStaged.length || editKeep.join(',') !== editOrigAtt) ? { keep: editKeep, add: editStaged } : null;   // null = attachments unchanged
+
     const btn = document.getElementById('btnSaveEdit');
     const orig = btn.innerHTML; btn.innerHTML = 'Saving...'; btn.disabled = true;
     
@@ -2356,7 +2421,7 @@ window.submitEditTask = function() {
             Swal.fire('Updated', 'Task updated successfully.', 'success');
             fetchData(true);
         } else Swal.fire('Error', res.error, 'error');
-    }).editTask(adminToken(), taskId, doer, desc, dueFmt);
+    }).editTask(adminToken(), taskId, doer, desc, dueFmt, att);
 };
 
 /* Transfer: an open task goes to someone else (the doer is on leave, etc.). The server

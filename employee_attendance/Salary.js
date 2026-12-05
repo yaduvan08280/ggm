@@ -3,7 +3,8 @@
  *
  * Tabs (in this spreadsheet):
  *   Salary Setup      one row per person: pay type, basic, paid absents, Sundays paid, joining date,
- *                     firm, Bank/Cash, bank details. A blank cell = the group rule.
+ *                     firm, Bank/Cash, bank details. A blank cell = the group rule. Columns Q-R: food and
+ *                     night shift allowance ₹ a month (24 Nov 2026), per person only.
  *   Salary Rules      group defaults. Most specific wins: Site + Designation → Designation → Site → All.
  *   Holidays          festival days, for everyone or a site / designation / list of IDs.
  *   Firms             the firms that pay salaries (dropdown in Setup).
@@ -18,9 +19,11 @@
  *                   It still counts as an off ("given 4 offs, takes 3 → paid for the extra one").
  *   Monthly pay   = Basic ÷ days in the month (28-31, every site) × payable days
  *   Daily pay     = Basic × payable days;   Fixed = Basic.
+ *   Allowances    = Food / Night shift ₹ a month ÷ days in the month × present days (full + ½ half; Sundays,
+ *                   festivals and paid absents do not count), each rounded to the rupee (owner, 24 Nov 2026).
  *   No rounding of half days anywhere. Joining month: no festival days, no paid absents, Sundays from
  *   the joining date. A month with no day present gets no paid days.
- *   Net = Gross + Bonus − recoveries; net never goes below 0 (the rest waits for next month).
+ *   Net = Gross + allowances + Bonus − recoveries; net never goes below 0 (the rest waits for next month).
  *******************************************************/
 
 var SAL_SETUP = 'Salary Setup', SAL_RULES = 'Salary Rules', SAL_HOLIDAYS = 'Holidays', SAL_FIRMS = 'Firms', SAL_LEDGER = 'Advances & Loans';
@@ -46,9 +49,9 @@ var SAL_RUN_HEAD = 5, SAL_RUN_FIRST = 6;           // a month tab: title, KPI la
 var SAL_LAYOUT = {};
 SAL_LAYOUT[SAL_SETUP] = {
   title: 'Salary Setup', hint: 'One row per person. Grey columns come from Employees by themselves. A blank cell uses the group rule in "Salary Rules".',
-  head: ['Emp ID', 'Name', 'Site', 'Designation', 'Active', 'Pay type', 'Basic ₹', 'Paid absents / month', 'Sundays paid', 'Joining date', 'Firm', 'Bank / Cash', 'Account holder', 'Account no.', 'IFSC', 'Note'],
-  widths: [70, 210, 110, 150, 60, 90, 90, 90, 80, 95, 210, 80, 180, 150, 110, 200], auto: 5, freezeCols: 2,
-  groups: [[1, 5, 'Employee · filled by the app'], [6, 10, 'Pay rules'], [11, 15, 'Payment'], [16, 16, '']]
+  head: ['Emp ID', 'Name', 'Site', 'Designation', 'Active', 'Pay type', 'Basic ₹', 'Paid absents / month', 'Sundays paid', 'Joining date', 'Firm', 'Bank / Cash', 'Account holder', 'Account no.', 'IFSC', 'Note', 'Food allowance ₹ / month', 'Night shift allowance ₹ / month'],
+  widths: [70, 210, 110, 150, 60, 90, 90, 90, 80, 95, 210, 80, 180, 150, 110, 200, 110, 120], auto: 5, freezeCols: 2,
+  groups: [[1, 5, 'Employee · filled by the app'], [6, 10, 'Pay rules'], [11, 15, 'Payment'], [16, 16, ''], [17, 18, 'Allowances · ÷ days in month × present days']]
 };
 SAL_LAYOUT[SAL_RULES] = {
   title: 'Salary Rules', hint: 'Used when a person\'s own cell in "Salary Setup" is blank. Most specific wins: Site + Designation → Designation → Site → All (both blank).',
@@ -171,6 +174,7 @@ function salFormatTabs_(ss) {
     su.getRange(SAL_FIRST_ROW, 12, rows - SAL_FIRST_ROW + 1, 1).setDataValidation(list(SAL_MODES));
     su.getRange(SAL_FIRST_ROW, 14, rows - SAL_FIRST_ROW + 1, 2).setNumberFormat('@');
     su.getRange(SAL_FIRST_ROW, 6, rows - SAL_FIRST_ROW + 1, 4).setHorizontalAlignment('center');
+    su.getRange(SAL_FIRST_ROW, 17, rows - SAL_FIRST_ROW + 1, 2).setNumberFormat(SAL_MONEY).setHorizontalAlignment('right');
   }
   var ru = ss.getSheetByName(SAL_RULES);
   if (ru) {
@@ -333,11 +337,13 @@ function salPeople_() {
 function salReadSetup_(ss) {
   var sh = ss.getSheetByName(SAL_SETUP), out = {};
   if (!sh || sh.getLastRow() < SAL_FIRST_ROW) return out;
-  sh.getRange(SAL_FIRST_ROW, 1, sh.getLastRow() - SAL_FIRST_ROW + 1, 16).getValues().forEach(function (r) {
+  var cols = Math.min(18, sh.getMaxColumns());
+  sh.getRange(SAL_FIRST_ROW, 1, sh.getLastRow() - SAL_FIRST_ROW + 1, cols).getValues().forEach(function (r) {
     var id = salStr_(r[0]);
     if (!id || out[id]) return;
     out[id] = { payType: salStr_(r[5]), basic: salNum_(r[6]), paidAbsents: salNum_(r[7]), sundays: salYes_(r[8]), joining: salDate_(r[9]),
-                firm: salStr_(r[10]), mode: salStr_(r[11]), holder: salStr_(r[12]), account: salStr_(r[13]), ifsc: salStr_(r[14]) };
+                firm: salStr_(r[10]), mode: salStr_(r[11]), holder: salStr_(r[12]), account: salStr_(r[13]), ifsc: salStr_(r[14]),
+                food: Math.max(0, salNum_(r[16]) || 0), night: Math.max(0, salNum_(r[17]) || 0) };
   });
   return out;
 }
@@ -542,12 +548,14 @@ function salCompute_(ss, mo) {
       else if (payType === 'Fixed') { rate = basic / D; gross = Math.round(basic); if (present === 0) checks.push('Fixed pay with no day present'); }
       else { rate = basic / D; gross = Math.round(basic / D * payable); }
     }
+    // allowances: a month's amount ÷ days in the month × days present
+    var food = held ? 0 : Math.round((own.food || 0) / D * present), night = held ? 0 : Math.round((own.night || 0) / D * present);
 
     // bonus in, then recoveries out (never below zero)
     var bonus = 0, ded = { Advance: 0, Petrol: 0, Loan: 0, Deduction: 0 }, takes = [], carried = 0;
     if (!held) {
       (money[id] || []).forEach(function (x) { if (salIsAddition_(x.e.type)) { bonus += x.left; takes.push({ no: x.e.no, type: x.e.type, amt: x.left }); } });
-      var room = gross + bonus;
+      var room = gross + food + night + bonus;
       (money[id] || []).forEach(function (x) {
         if (salIsAddition_(x.e.type)) return;
         var per = Math.ceil(x.e.amount / x.e.months), due = Math.min(x.left, per), take = Math.min(due, room);
@@ -557,7 +565,7 @@ function salCompute_(ss, mo) {
       if (carried > 0) checks.push(salMoney_(carried) + ' of recoveries waits for next month (salary too small)');
     }
     var dedTotal = ded.Advance + ded.Petrol + ded.Loan + ded.Deduction;
-    var net = held ? 0 : Math.max(0, gross + bonus - dedTotal);
+    var net = held ? 0 : Math.max(0, gross + food + night + bonus - dedTotal);
 
     if (A.purple) checks.push(A.purple + ' purple day' + (A.purple > 1 ? 's' : '') + ' (punches don\'t match)');
     if (A.pending) checks.push(A.pending + ' day' + (A.pending > 1 ? 's' : '') + ' not approved by HR');
@@ -573,13 +581,15 @@ function salCompute_(ss, mo) {
       (payType === 'Daily' ? ' × ' + salMoney_(basic) + '/day' :
        payType === 'Fixed' ? ' · fixed ' + salMoney_(basic) :
        ' × ' + salMoney_(basic) + ' ÷ ' + D) + ' = ' + salMoney_(gross) +
+      (own.food ? ' + food ' + salMoney_(own.food) + ' ÷ ' + D + ' × ' + present + ' = ' + salMoney_(food) : '') +
+      (own.night ? ' + night shift ' + salMoney_(own.night) + ' ÷ ' + D + ' × ' + present + ' = ' + salMoney_(night) : '') +
       (bonus ? ' + bonus ' + salMoney_(bonus) : '') +
       (dedTotal ? ' − recovered ' + salMoney_(dedTotal) : '') + ' → net ' + salMoney_(net));
 
     var row = {
       id: id, n: P.name, s: P.sites.join(' + '), site: site, d: desig, pt: payType || '', b: basic === null ? '' : basic,
       fd: A.f, hd: A.h, a: A.a, p: present, su: su, fe: fe, pa: pa, pd: payable, r: salRound2_(rate), g: gross,
-      bo: bonus, ad: ded.Advance, pe: ded.Petrol, lo: ded.Loan, ot: ded.Deduction, net: net,
+      fo: food, ns: night, bo: bonus, ad: ded.Advance, pe: ded.Petrol, lo: ded.Loan, ot: ded.Deduction, net: net,
       f: firm, mo: mode, h: own.holder || '', ac: own.account || '', ifsc: own.ifsc || '',
       ck: (held ? [held] : []).concat(checks).join(' · '), how: how, held: !!held, takes: takes
     };
@@ -594,10 +604,10 @@ function salCompute_(ss, mo) {
   });
 
   rows.sort(function (a, b) { return (SITES.indexOf(a.site) - SITES.indexOf(b.site)) || (Number(a.id) - Number(b.id)) || a.id.localeCompare(b.id); });
-  var totals = { people: 0, held: 0, payable: 0, gross: 0, bonus: 0, ded: 0, net: 0, bank: 0, cash: 0 }, byFirm = {}, bySite = {};
+  var totals = { people: 0, held: 0, payable: 0, gross: 0, allow: 0, bonus: 0, ded: 0, net: 0, bank: 0, cash: 0 }, byFirm = {}, bySite = {};
   rows.forEach(function (r) {
     if (r.held) { totals.held++; return; }
-    totals.people++; totals.payable = salRound2_(totals.payable + r.pd); totals.gross += r.g; totals.bonus += r.bo;
+    totals.people++; totals.payable = salRound2_(totals.payable + r.pd); totals.gross += r.g; totals.allow += r.fo + r.ns; totals.bonus += r.bo;
     totals.ded += r.ad + r.pe + r.lo + r.ot; totals.net += r.net;
     var cash = r.mo !== 'Bank';
     if (cash) totals.cash += r.net; else totals.bank += r.net;
@@ -621,12 +631,12 @@ var SAL_RUN_COLS = [
   ['Emp ID', 'id', 70], ['Name', 'n', 200], ['Site', 's', 95], ['Designation', 'd', 140], ['Pay type', 'pt', 72], ['Basic ₹', 'b', 80, 'money'],
   ['Full days', 'fd', 58, 'num'], ['Half days', 'hd', 58, 'num'], ['Absent', 'a', 58, 'num'], ['Present', 'p', 62, 'num'], ['Sundays', 'su', 62, 'num'],
   ['Festivals', 'fe', 66, 'num'], ['Paid absents', 'pa', 66, 'num'], ['Payable days', 'pd', 72, 'num'],
-  ['Rate / day ₹', 'r', 80, 'rate'], ['Gross ₹', 'g', 88, 'money'], ['Bonus ₹', 'bo', 72, 'money'], ['Advance ₹', 'ad', 76, 'money'],
+  ['Rate / day ₹', 'r', 80, 'rate'], ['Gross ₹', 'g', 88, 'money'], ['Food ₹', 'fo', 72, 'money'], ['Night shift ₹', 'ns', 80, 'money'], ['Bonus ₹', 'bo', 72, 'money'], ['Advance ₹', 'ad', 76, 'money'],
   ['Petrol ₹', 'pe', 72, 'money'], ['Loan EMI ₹', 'lo', 76, 'money'], ['Other ₹', 'ot', 72, 'money'], ['Net pay ₹', 'net', 96, 'money'],
   ['Firm', 'f', 190], ['Bank / Cash', 'mo', 70], ['Account holder', 'h', 170], ['Account no.', 'ac', 140], ['IFSC', 'ifsc', 100],
   ['Check', 'ck', 260], ['How it was worked out', 'how', 520]
 ];
-var SAL_RUN_GROUPS = [[1, 6, 'Employee'], [7, 14, 'Attendance → payable days'], [15, 22, 'Pay'], [23, 27, 'Paid by'], [28, 29, 'Notes']];
+var SAL_RUN_GROUPS = [[1, 6, 'Employee'], [7, 14, 'Attendance → payable days'], [15, 24, 'Pay'], [25, 29, 'Paid by'], [30, 31, 'Notes']];
 var SAL_RUN_GROUP_BG = ['#E9E4D8', '#E3EEF8', SAL_WASH, '#EDE7F6', '#F3F0EA'];
 function salRunCol_(k) { for (var i = 0; i < SAL_RUN_COLS.length; i++) if (SAL_RUN_COLS[i][1] === k) return i + 1; return 0; }
 
@@ -650,7 +660,7 @@ function salWriteRun_(ss, mo, res, state) {
   sh.getRange(1, 1, 1, N).setBackground(SAL_CREAM);
   // 2-3: KPI strip (label over value)
   var T = res.totals;
-  var kpis = [['People paid', T.people], ['Held', T.held], ['Payable days', T.payable], ['Gross ₹', T.gross], ['Bonus ₹', T.bonus],
+  var kpis = [['People paid', T.people], ['Held', T.held], ['Payable days', T.payable], ['Gross ₹', T.gross], ['Allowances ₹', T.allow || 0], ['Bonus ₹', T.bonus],
               ['Recovered ₹', T.ded], ['Net pay ₹', T.net], ['By bank ₹', T.bank], ['In cash ₹', T.cash]];
   var labels = [], values = [];
   kpis.forEach(function (k) { labels.push(k[0], ''); values.push(k[1], ''); });
@@ -661,8 +671,8 @@ function salWriteRun_(ss, mo, res, state) {
     .setNumberFormat(SAL_MONEY).setHorizontalAlignment('left');
   sh.getRange(3, 3, 1, 1).setNumberFormat('0');
   sh.getRange(3, 5, 1, 1).setNumberFormat('#,##0.##');
-  sh.getRange(3, 13, 1, 2).setBackground(SAL_OK);
-  sh.getRange(2, 13, 1, 2).setBackground(SAL_OK);
+  sh.getRange(3, 15, 1, 2).setBackground(SAL_OK);   // Net pay
+  sh.getRange(2, 15, 1, 2).setBackground(SAL_OK);
   // 4: groups
   var gv = [], gb = [];
   for (var c = 0; c < N; c++) { gv.push(''); gb.push('#FFFFFF'); }
@@ -699,7 +709,7 @@ function salWriteRun_(ss, mo, res, state) {
   SAL_RUN_COLS.forEach(function (x) {
     if (x[1] === 'id') tot.push('TOTAL');
     else if (x[1] === 'n') tot.push(T.people + ' paid' + (T.held ? ' · ' + T.held + ' held' : ''));
-    else if (['fd', 'hd', 'a', 'p', 'su', 'fe', 'pa', 'pd', 'g', 'bo', 'ad', 'pe', 'lo', 'ot', 'net'].indexOf(x[1]) > -1)
+    else if (['fd', 'hd', 'a', 'p', 'su', 'fe', 'pa', 'pd', 'g', 'fo', 'ns', 'bo', 'ad', 'pe', 'lo', 'ot', 'net'].indexOf(x[1]) > -1)
       tot.push(salRound2_(rows.reduce(function (s, r) { return r.held ? s : s + (Number(r[x[1]]) || 0); }, 0)));
     else tot.push('');
   });
@@ -791,7 +801,7 @@ function salHomeBase_(user, mo, st, ended, started) {
 
 function salSlim_(r) {
   return { id: r.id, n: r.n, s: r.s, d: r.d, pt: r.pt, b: r.b, fd: r.fd, hd: r.hd, a: r.a, p: r.p, su: r.su, fe: r.fe, pa: r.pa, pd: r.pd,
-           r: r.r, g: r.g, bo: r.bo, ad: r.ad, pe: r.pe, lo: r.lo, ot: r.ot, net: r.net, f: r.f, mo: r.mo, ck: r.ck, how: r.how, held: !!r.held };
+           r: r.r, g: r.g, fo: Number(r.fo) || 0, ns: Number(r.ns) || 0, bo: r.bo, ad: r.ad, pe: r.pe, lo: r.lo, ot: r.ot, net: r.net, f: r.f, mo: r.mo, ck: r.ck, how: r.how, held: !!r.held };
 }
 
 function salLatestLocked_() {

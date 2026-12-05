@@ -209,6 +209,11 @@ function saveUser_(token, p) {
 function normaliseUserSite_(role, wanted) {
   var r = String(role || '').toUpperCase();
   var w = String(wanted || '').toUpperCase().trim();
+  if (roleSiteOptional_(r)) {                    // a stock manager: one site, or all of them
+    if (!w || w === SITE_ALL) return SITE_ALL;
+    if (!isSite_(w)) throw new Error('"' + wanted + '" is not one of the four sites (' + SITES.join(', ') + ').');
+    return w;
+  }
   if (!roleNeedsSite_(r)) return SITE_ALL;
   if (!w || w === SITE_ALL) return '';
   if (!isSite_(w)) {

@@ -204,7 +204,8 @@ const TG = { sent: [], updates: [], calls: [], good: '123456789:AAH_fake_token_f
   } };
 
 /* ---------------- Apps Script stubs */
-const cacheStore = {}, props = {};
+const cacheStore = {}, props = {}, DRIVE = {};
+const driveSave = b => { const id = 'FILE' + Math.random().toString(36).slice(2, 8); DRIVE[id] = b; return { getId: () => id }; };
 const ctx = vm.createContext({
   console, JSON, Math, Date, String, Number, Object, Array, RegExp, Error, isNaN, parseFloat, parseInt,
   SpreadsheetApp: { openById: id => SPREADS[id], getActiveSpreadsheet: () => appSs, getUi: () => { throw new Error('no ui'); }, flush: () => spillO(),
@@ -217,15 +218,16 @@ const ctx = vm.createContext({
   Utilities: { formatDate: (d, tz, f) => fmt(d, f), base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'),
     newBlob: (b, ty, n) => ({ b, ty, n }), getUuid: () => 'u' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2) },
   UrlFetchApp: { fetch: (url, o) => TG.call(url, o), fetchAll: list => list.map(o => TG.call(o.url, o)) },
-  DriveApp: { getFolderById: () => ({ createFile: b => ({ getId: () => 'FILE' + Math.random().toString(36).slice(2, 8) }) }),
-    createFolder: () => ({ getId: () => 'FOLDER', createFile: b => ({ getId: () => 'FILE' + Math.random().toString(36).slice(2, 8) }) }) },
+  DriveApp: { getFolderById: () => ({ createFile: driveSave }),
+    createFolder: () => ({ getId: () => 'FOLDER', createFile: driveSave }),
+    getFileById: id => { if (!DRIVE[id]) throw new Error('No file ' + id); return { getBlob: () => ({ getBytes: () => DRIVE[id].b }) }; } },
   HtmlService: {}, Logger: { log: () => {} },
   ContentService: { createTextOutput: s => ({ setMimeType: () => ({ text: s }) }), MimeType: { JSON: 'json' } },
   ScriptApp: { getProjectTriggers: () => TRIG.slice(), deleteTrigger: t => { TRIG.splice(TRIG.indexOf(t), 1); },
     newTrigger: fn => { const b = { timeBased: () => b, everyMinutes: () => b, atHour: () => b, everyDays: () => b, inTimezone: () => b, forSpreadsheet: () => b, onChange: () => b,
       create: () => { TRIG.push({ getHandlerFunction: () => fn, getTriggerSourceId: () => '' }); } }; return b; } }
 });
-['Config.js', 'Work.js', 'Store.js', 'Fms.js', 'Api.js', 'Perf.js', 'PortalApp.js', 'Setup.js', 'Migrate.js', 'Notify.js', 'Cycles.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f }));
+['Config.js', 'Work.js', 'Store.js', 'Fms.js', 'Api.js', 'Perf.js', 'PortalApp.js', 'Setup.js', 'Migrate.js', 'Notify.js', 'Cycles.js', 'Products.js', 'Roster.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f }));
 const USERS = {
   // no doer names: people are matched to the sheets by their portal name / username
   suraj: { username: 'SURAJ', name: 'SURAJ', role: 'Executive', hash: 'h', salt: 's' },
@@ -340,7 +342,7 @@ t('Transport done with a balance → Dispatch, and 6A (carry forward) shows besi
 t('read-only formula column is never written (Est. Date)', cellO('ORD-003', 43) === undefined || cellO('ORD-003', 43) === '');
 
 /* ---------------- 6. new lead, lead → order */
-let r3 = R(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'Test Buyer', 'Contact Details': '9999999999', 'PRODUCT NAME': 'Talc', __industry: 'Paints & coatings' }, null)`);
+let r3 = R(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'Test Buyer', 'Contact Details': '9999999999', 'Product Category': 'Talc lumps', 'PRODUCT NAME': 'Talc', __industry: 'Paints & coatings' }, null)`);
 t('new lead by an Executive: next number, first empty row, written under her Master App username', r3.id === 'ORD-007' && L._.v[12][0] === 'ORD-007' && L._.v[12][8] === 'AAYUSHI KHANDELWAL');
 t('…its formulas are already in that row', !!L._.f[12][13]);
 const newLead = R(`MEMO_ = {ss: MEMO_.ss}; boardData_('L2O').leads.find(function (l) { return l.id === 'ORD-007'; })`);
@@ -360,6 +362,22 @@ t('Suraj\'s dashboard: steps done incl. ones entered in the sheet, follow-up, se
 t('score = plus + minus, days listed for the trend chart', perf.kpi.score === perf.kpi.pos + perf.kpi.neg && perf.days.length > 60);
 const team = R(`perfData('boss', { from: '2026-09-01', to: '${fmt(new Date(), 'yyyy-MM-dd')}', user: '*' })`);
 t('Admin sees the whole team ranked by score', team.team.length === 5 && team.team[0].score >= team.team[1].score);
+{
+  // leads registered in the period, by owner: still open / won / lost (1 Dec 2026)
+  const from = '2026-09-01', to = fmt(new Date(), 'yyyy-MM-dd');
+  const t0 = new Date(from + 'T00:00:00+05:30').getTime(), t1 = new Date(to + 'T00:00:00+05:30').getTime() + 864e5;
+  const inP = R(`boardData_('L2O')`).leads.filter(l => { const ts = R(`msOf_`)(l.b.Timestamp); return ts >= t0 && ts < t1; });
+  const want = { n: inP.length, open: inP.filter(l => !l.closed).length, won: inP.filter(l => l.closed && l.closed.o !== 'lost').length, lost: inP.filter(l => l.closed && l.closed.o === 'lost').length };
+  const L = team.leads || {};
+  t('Team: leads registered in the period = still open + won + lost (whole L2O board)', L.n === want.n && L.open === want.open && L.won === want.won && L.lost === want.lost && L.n === L.open + L.won + L.lost && L.n > 0);
+  const per = team.team.map(r => r.leads || {});
+  t('Team: every person row has New / Closed / Pending lead counts that add up', per.every(x => x.n === x.open + x.won + x.lost) && per.reduce((a, x) => a + x.n, 0) <= L.n && per.some(x => x.n > 0));
+  const suraj = team.team.find(r => r.u === 'SURAJ'), mine = inP.filter(l => R(`usersForName_`)(l.owner)[0] === 'SURAJ');
+  t('Team: a person\'s new leads are the leads they own that were registered in the period', suraj && suraj.leads.n === mine.length);
+  const week = R(`perfData('boss', { from: '${fmt(new Date(Date.now() + 864e5), 'yyyy-MM-dd')}', to: '${fmt(new Date(Date.now() + 2 * 864e5), 'yyyy-MM-dd')}', user: '*' })`);
+  t('Team: a period with no new leads shows 0 registered for everyone', week.leads.n === 0 && week.team.every(r => r.leads.n === 0));
+  t('a person\'s own dashboard also gets their lead counts', perf.leads && perf.leads.n === perf.leads.open + perf.leads.won + perf.leads.lost);
+}
 const exPerf = R(`perfData('aayushi', { user: 'SURAJ' })`);
 t('an Executive only ever gets their own numbers', exPerf.person && exPerf.person.u === 'AAYUSHI KHANDELWAL');
 const badges = R(`GGM_APP.counts([{ u: 'SURAJ', r: 'Executive' }, { u: 'admin', r: 'Admin' }])`);
@@ -389,9 +407,9 @@ let r4 = R(`assignOwner('boss', 'L2O', 'ORD-003', 'AAYUSHI KHANDELWAL')`);
 t('Admin assigns ORD-003 to Aayushi: ATT. NAME = her username, logged, and now she may answer it (Suraj no longer)',
   cellL('ORD-003', 8) === 'AAYUSHI KHANDELWAL' && r4.detail.lead.owner === 'AAYUSHI KHANDELWAL' && r4.detail.events.some(e => e.a === 'ASSIGN') &&
   R(`canAct_(USERS.aayushi, 'L2O', freshLead_('L2O', 'ORD-003'), 'SAMPLING')`) && !R(`canAct_(USERS.suraj, 'L2O', freshLead_('L2O', 'ORD-003'), 'SAMPLING')`));
-r4 = R(`createEntry('boss', 'L2O', { 'CONTACT PERSON': 'Walk-in', 'Contact Details': '9000000000', __owner: 'NEERAJ' }, null)`);
+r4 = R(`createEntry('boss', 'L2O', { 'CONTACT PERSON': 'Walk-in', 'Contact Details': '9000000000', 'Product Category': 'Talc lumps', __owner: 'NEERAJ' }, null)`);
 t('Admin creates a lead for someone else → their username', L._.v[13][8] === 'NEERAJ');
-r4 = R(`createEntry('suraj', 'L2O', { 'CONTACT PERSON': 'Someone', 'Contact Details': '9000000001', __owner: 'AAYUSHI KHANDELWAL', 'ATT. NAME': 'XYZ' }, null)`);
+r4 = R(`createEntry('suraj', 'L2O', { 'CONTACT PERSON': 'Someone', 'Contact Details': '9000000001', 'Product Category': 'Talc lumps', __owner: 'AAYUSHI KHANDELWAL', 'ATT. NAME': 'XYZ' }, null)`);
 t('an Executive new lead is always their own (cannot pick someone else or type a name)', L._.v[14][8] === 'SURAJ');
 
 let threwW = '';
@@ -475,11 +493,11 @@ t('…ping never sends the board', R(`ping('lg', 30, '', 0).boards`) === undefin
 let ge = '';
 try { R(`createEntry('lg', 'O2D', { 'PARTY NAME': 'X', 'QTY.': '1', __owner: 'NAKUL' })`); } catch (e) { ge = e.message; }
 t('…a Lead Generator cannot add orders', /only add leads/.test(ge));
-ge = ''; try { R(`createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000' })`); } catch (e) { ge = e.message; }
+ge = ''; try { R(`createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000', 'Product Category': 'Talc lumps' })`); } catch (e) { ge = e.message; }
 t('…must pick who works the lead', /Pick who/.test(ge));
-ge = ''; try { R(`createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000', __owner: 'OG1' })`); } catch (e) { ge = e.message; }
+ge = ''; try { R(`createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000', 'Product Category': 'Talc lumps', __owner: 'OG1' })`); } catch (e) { ge = e.message; }
 t('…cannot give it to another generator', /cannot work them/.test(ge));
-const gn = R(`MEMO_ = { ss: MEMO_.ss }; createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000', __owner: 'SURAJ' })`);
+const gn = R(`MEMO_ = { ss: MEMO_.ss }; createEntry('lg', 'L2O', { 'Company Name': 'Gen Co', 'Contact Details': '9000000000', 'Product Category': 'Talc lumps', __owner: 'SURAJ' })`);
 t('…saves the lead with the chosen owner and gets back only the number (no data)', gn.ok && /^ORD-/.test(gn.id) && !gn.lead && NL._.v.some(r => r && r[0] === gn.id && r[8] === 'SURAJ' && r[3] === 'Gen Co'));
 ge = ''; try { R(`assignOwner('boss', 'L2O', '${gn.id}', 'LG1')`); } catch (e) { ge = e.message; }
 t('…and nobody can assign a lead to a generator', /cannot work them/.test(ge));
@@ -528,10 +546,13 @@ const noReady = R(`(function () { var l = freshLead_('O2D', 'ORD-003'), adv = Da
 t('an old order without "Ready by" still gets a transport deadline (counted from the step before), not "No deadline"', noReady.cur === 'TRANSPORT' && noReady.p > 0 && noReady.p === noReady.want);
 {
   const htmlNow = fs.readFileSync(path.join(DIR, 'App.html'), 'utf8'), cssNow = fs.readFileSync(path.join(DIR, 'Styles.html'), 'utf8');
-  t('page: Team "Open now" counts each tile on the boards once (not the sum of people)', /T\.open = 0; T\.over = 0;/.test(htmlNow) && /tileKeys\(l\)\.forEach\(function \(k\) \{ T\.open\+\+;/.test(htmlNow));
+  t('page: Team tiles = Leads registered / Still open / Won / Lost, then score, steps, screen time', /kpi\('Leads registered', L\.n/.test(htmlNow) && /kpi\('Still open', L\.open/.test(htmlNow) && /kpi\('Won', /.test(htmlNow) && /kpi\('Lost', /.test(htmlNow) && !/kpi\('Open now', T\.open/.test(htmlNow));
+  t('page: People table: headings line up with the numbers (centred), leads group New / Closed / Pending', /table\.pt th,table\.pt td,table\.pt td\.num\{text-align:center/.test(cssNow) && /<th class="g">New leads<\/th><th class="g">Closed<\/th><th class="g">Pending<\/th>/.test(htmlNow) && /colspan="3" class="g">Leads in this period/.test(htmlNow));
   t('page: search suggestions are wide enough, two lines, no sideways scroll', /\.sg \.b\{min-width:0;flex:1;display:flex;flex-direction:column/.test(cssNow) && /\.sugg\{right:auto;width:max\(100%,460px\)\}/.test(cssNow) && /overflow-x:hidden;padding:5px\}/.test(cssNow));
-  t('page: popups never scroll sideways (date boxes in More fit)', /\.pop \.inp\{padding:8px 10px;min-width:0;width:100%\}/.test(cssNow) && /grid-template-columns:1fr 1fr;gap:6px">\<input type="date"/.test(htmlNow));
-  t('page: chart end date is not drawn on top of the previous one', /\(i - lastTick\) \* bw >= 44/.test(htmlNow));
+  t('page: popups never scroll sideways', /\.pop \.inp\{padding:8px 10px;min-width:0;width:100%\}/.test(cssNow));
+  t('page: "Received" dates sit on the board ribbon (always visible), not inside More', /<span class="rdate' \+ \(f\.from \|\| f\.to/.test(htmlNow) && !/<h5>Received between<\/h5>/.test(htmlNow) &&
+    /var MORE_KEYS = \['mat', 'ind', 'src', 'mkt', 'back'\];/.test(htmlNow) && /Number\(t\.value\.slice\(0, 4\)\) < 2000\) return;/.test(htmlNow));
+  t('page: chart end date is not drawn on top of the previous one', /\(i - lastTick\) \* bw >= 52/.test(htmlNow));
   t('page: no "FMS sheet / form" wording left on screen', !/Entered in the sheet \/ form|in the FMS sheet<|Config tab\)/.test(htmlNow));
 }
 
@@ -651,7 +672,7 @@ t('an old order without "Ready by" still gets a transport deadline (counted from
   const h = fs.readFileSync(path.join(DIR, 'App.html'), 'utf8');
   t('page: every chosen detail shows on the tile, also in Compact (it used to cut at 3)', /var card = st \? st\.cfg\.card\.slice\(0, 12\) : \[\]/.test(h) && !/S\.dense \? 3 : 8/.test(h));
   t('page: Settings shows the chosen details numbered, with ‹ › to move and × to remove', /function cardPickHtml/.test(h) && /data-cmove="-1"/.test(h) && /data-cmove="1"/.test(h) && /if \(\(el = t\.closest\('\[data-cmove\]'\)\)\)/.test(h));
-  t('page: the ping applies new step settings', /\(r\.flows \|\| \[\]\)\.forEach\(function \(f\) \{ wCal\(f\.cal\); S\.flows\[f\.fid\] = f; \}\); setBoards\(r\.boards\)/.test(h));
+  t('page: the ping applies new step settings (and the product list)', /\(r\.flows \|\| \[\]\)\.forEach\(function \(f\) \{ wCal\(f\.cal\); S\.flows\[f\.fid\] = f; \}\); (if \(r\.products\) S\.products = r\.products; )?setBoards\(r\.boards\)/.test(h));
   R(`setSetting_('steps', {}, 'test'); MEMO_ = { ss: MEMO_.ss }`);
 }
 
@@ -802,11 +823,15 @@ t('field types: ETD is a date; Courier Charges a number; Tracking No. / Courier 
   const half = qty ? Math.max(1, Math.floor(qty / 2)) : 10;
   const pay = R(`MEMO_ = { ss: MEMO_.ss }; submitStep('boss', 'CYC', '${c1}', 'ADVANCE', { status: 'Advance received', fields: { Amount: '50000', 'Tons covered': '${half}' } })`);
   t('…a valid payment opens "Trucks"', pay.ok && pay.detail.lead.cur === 'TRANSPORT');
-  t('trucks: more than the payment covers is refused', /more than this cycle's payment covers/.test(err(`addTruck('boss', '${c1}', { truck: 'RJ14GA1234', wt: ${half * 2} })`)));
+  t('trucks: more than the payment covers is refused', /more than this cycle's payment covers/.test(err(`addTruck('boss', '${c1}', { truck: 'RJ14GA1234', wt: ${half + 5.5} })`)));
   t('…"Done" is refused while there is no truck', /Add the trucks/.test(err(`submitStep('boss', 'CYC', '${c1}', 'TRANSPORT', { status: 'Done' })`)));
   const tr1 = R(`MEMO_ = { ss: MEMO_.ss }; addTruck('boss', '${c1}', { truck: 'rj14 ga 1234', wt: ${half}, tpt: 'Shree Om', mob: '9999999999' })`);
   t('…a truck is added (number tidied), the cycle shows it, the order\'s Loaded / Balance follow', tr1.ok && tr1.detail.trucks.length === 1 && tr1.detail.trucks[0].truck === 'RJ14 GA 1234' &&
     tr1.detail.lead.s.TRANSPORT.f['Weight loaded (t)'] === half && (!qty || tr1.order.s.CYCLES.f['Balance (t)'] === Math.round((qty - half) * 100) / 100));
+  const over = R(`MEMO_ = { ss: MEMO_.ss }; addTruck('boss', '${c1}', { truck: 'RJ01AB7777', wt: 5 })`);
+  t('…a truck may carry up to 5 t over the payment (weighbridge) — 5.5 t over is refused', over.ok && over.detail.trucks.length === 2 &&
+    /more than this cycle's payment covers/.test(err(`MEMO_ = { ss: MEMO_.ss }; addTruck('boss', '${c1}', { truck: 'RJ01AB8888', wt: 0.5 })`)));
+  R(`MEMO_ = { ss: MEMO_.ss }; removeTruck('boss', '${c1}', ${over.detail.trucks[1].row})`);
   const tr2 = R(`MEMO_ = { ss: MEMO_.ss }; addTruck('boss', '${c1}', { truck: 'RJ01AB9999', wt: 0.5 })`);
   const rm = R(`MEMO_ = { ss: MEMO_.ss }; removeTruck('boss', '${c1}', ${tr2.detail.trucks[1].row})`);
   t('…and removed again (kept in the Trucks tab as removed)', rm.ok && rm.detail.trucks.length === 1 && appSs._tabs.Trucks._.v.some(r => r && r[2] === 'RJ01AB9999' && /^Removed/.test(r[8])));
@@ -858,13 +883,125 @@ t('field types: ETD is a date; Courier Charges a number; Tracking No. / Courier 
   t('page: Settings → Customers with Credit / On Dispatch / On Delivery per customer', /\['cust', 'Customers'\]/.test(h) && /data-cterm=/.test(h) && /saveSet\(\{ custTerms: S\.set\.cust \|\| \{\} \}\)/.test(h));
 }
 
+/* ---------------- 7b. product details (Products.js / ProductsUi.html) */
+{
+  const E = c => { try { R(c); return ''; } catch (e) { return e.message; } };
+  t('products: before the list exists PRODUCT NAME stays free text, and leads need no product',
+    R(`publicLayout_('L2O').base.filter(function (b) { return b.k === 'PRODUCT NAME'; })[0].t`) === 'text' && R(`productNames_().length`) === 0);
+  t('products: only a Manager or Admin changes the list', /Only a Manager or an Admin/.test(E(`saveProduct('suraj', { name: 'Saw Foundry Powder' })`)));
+  t('products: name required; prices must be numbers and "to" ≥ "from"', /Enter the product name/.test(E(`saveProduct('neeraj', { name: ' ' })`)) &&
+    /must be a number/.test(E(`saveProduct('neeraj', { name: 'X', min: 'abc' })`)) && /cannot be below/.test(E(`saveProduct('neeraj', { name: 'X', min: 500, max: 400 })`)));
+  const s1 = R(`saveProduct('boss', { name: '  Saw   Foundry Powder ', category: 'Soapstone Powder', min: '4200', max: '5000', unit: '₹/ton' })`);
+  R(`saveProduct('boss', { name: 'Super Powder', category: 'Soapstone Powder', min: 6000, max: 7500, unit: '₹/ton' })`);
+  R(`saveProduct('boss', { name: 'Old Grade', category: 'Talc lumps', active: false })`);
+  t('products: Admin adds products (spaces tidied); a Manager cannot', /Only an Admin can add/.test(E(`saveProduct('neeraj', { name: 'Manager Grade', category: 'Talc lumps' })`)) && s1.ok && s1.names.join() === 'Saw Foundry Powder' && R(`productNames_().join()`) === 'Saw Foundry Powder,Super Powder');
+  t('products: the same name twice is refused (any case)', /already in the list/.test(E(`saveProduct('boss', { name: 'super powder' })`)));
+  const lay = R(`publicLayout_('L2O').base.filter(function (b) { return b.k === 'PRODUCT NAME'; })[0]`);
+  t('products: PRODUCT NAME becomes a dropdown of the active products (a switched-off one is not offered)', lay.t === 'select' && lay.prod === 1 && lay.o.join() === 'Saw Foundry Powder,Super Powder');
+  t('products: every page gets the list (bootstrap)', R(`bootFor_(USERS.suraj).products.length`) === 3 && R(`bootFor_(USERS.suraj).products.filter(function (p) { return p.n === 'Old Grade'; })[0].on`) === false);
+
+  t('products: a new lead must name a product from the list', /Pick the product from the list — “Talc” is not in it/.test(E(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'P1', 'Contact Details': '9000000001', 'PRODUCT NAME': 'Talc' }, null)`))
+    && /Pick the product from the list/.test(E(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'P1', 'Contact Details': '9000000001', 'PRODUCT NAME': 'Old Grade' }, null)`)));
+  const ce = R(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'Prod Buyer', 'Contact Details': '9000000002', 'PRODUCT NAME': 'super powder' }, null)`);
+  const made = R(`freshLead_('L2O', '${ce.id}')`);
+  t('products: the product is saved as listed and its category fills Product Category', R(`pick_(${JSON.stringify(made.b)}, 'PRODUCT NAME')`) === 'Super Powder' && R(`pick_(${JSON.stringify(made.b)}, 'Product Category')`) === 'Soapstone Powder');
+
+  t('products: no report yet → the viewer says so; price range is there', (function () { const i = R(`productInfo('suraj', 'Saw Foundry Powder')`); return i.pdf === '' && i.min === 4200 && i.max === 5000 && i.u === '₹/ton' && !i.canEdit && i.notes.length === 0; })());
+  t('products: only a Manager / Admin uploads the report, and only a PDF', /Only a Manager/.test(E(`uploadProductReport('suraj', 'Super Powder', 'data:application/pdf;base64,JVBERi0=', 'r.pdf')`)) &&
+    /Choose a PDF/.test(E(`uploadProductReport('neeraj', 'Super Powder', 'data:image/png;base64,AAAA', 'r.png')`)));
+  const up = R(`uploadProductReport('neeraj', 'Super Powder', 'data:application/pdf;base64,JVBERi0xLjQK', 'Super Powder test report.pdf')`);
+  const inf = R(`productInfo('suraj', 'SUPER POWDER')`);
+  t('products: after the upload the viewer gets the PDF (left) — found by any spelling of the name', up.ok && /^https:\/\/drive\.google\.com\/file\/d\/FILE.+\/preview$/.test(inf.pdf) && inf.fn === 'Super Powder test report.pdf' && inf.n === 'Super Powder');
+
+  const pd = R(`productPdfData('suraj', 'super powder')`);
+  t('copy: anyone who sees the viewer gets the report bytes back (to draw it as a picture)', pd.n === 'Super Powder' && pd.b64 === 'JVBERi0xLjQK' && pd.fn === 'Super Powder test report.pdf');
+  t('copy: no report yet, or not a product → a clear message', /No report uploaded/.test(E(`productPdfData('suraj', 'Saw Foundry Powder')`)) && /not in the product list/.test(E(`productPdfData('suraj', 'Talc')`)));
+  t('products: notes need text; a lead generator cannot add any', /Write the note/.test(E(`addProductNote('suraj', 'Super Powder', '  ')`)));
+  const n1 = R(`addProductNote('suraj', 'Super Powder', 'Used in soap and detergent plants')`);
+  const n2 = R(`addProductNote('neeraj', 'Super Powder', 'Paints industry asks for 400 mesh')`);
+  t('products: Executives and Managers add notes; everyone sees them, newest first', n1.notes.length === 1 && n2.notes.length === 2 && n2.notes[0].x === 'Paints industry asks for 400 mesh' &&
+    R(`productInfo('vipin', 'Super Powder').notes.length`) === 2 && R(`productInfo('vipin', 'Super Powder').notes[1].n`) === 'SURAJ');
+  const sid = n1.notes[0].id;
+  t('products: only the writer or a Manager removes a note', /Only the writer/.test(E(`deleteProductNote('vipin', '${sid}')`)) &&
+    R(`productInfo('suraj', 'Super Powder').notes.filter(function (n) { return n.id === '${sid}'; })[0].del`) === true &&
+    R(`deleteProductNote('suraj', '${sid}').notes.length`) === 1);
+  const rn = R(`saveProduct('neeraj', { old: 'Super Powder', name: 'Super Powder (II)', category: 'Soapstone Powder', min: 6000, max: 7500, unit: '₹/ton' })`);
+  t('products: renaming keeps the report and the notes', rn.ok && R(`productInfo('suraj', 'Super Powder (II)').notes.length`) === 1 && !!R(`productInfo('suraj', 'Super Powder (II)').pdf`));
+  t('products: a name not in the list is refused by the viewer', /not in the product list/.test(E(`productInfo('suraj', 'Talc')`)));
+  t('products: Products tab data (counts, edit right only for Manager / Admin)', R(`productsData('neeraj').canEdit`) === true && R(`productsData('suraj').canEdit`) === false &&
+    R(`productsData('neeraj').list.filter(function (p) { return p.n === 'Super Powder (II)'; })[0].notes`) === 1);
+
+  const ui = fs.readFileSync(path.join(DIR, 'ProductsUi.html'), 'utf8'), ah = fs.readFileSync(path.join(DIR, 'App.html'), 'utf8'), ix = fs.readFileSync(path.join(DIR, 'Index.html'), 'utf8');
+  t('page: Products tab for Admins, Managers and Executives', /if \(S\.me && \(S\.me\.role === 'admin' \|\| S\.me\.role === 'manager' \|\| S\.me\.role === 'exec'\)\) a\.push\(\{ k: 'prod', t: 'Products', i: 'box' \}\)/.test(ah) && /else if \(S\.view === 'prod'\) renderProducts\(\);/.test(ah) && /include\('ProductsUi'\)/.test(ix));
+  t('page: product names are links on tiles, in Details and in the Lifecycle summary', (ah.match(/prodVal\(/g) || []).length >= 3 && /function isProdRef\(fid, ref\)/.test(ui));
+  t('page: clicking a product opens the viewer, not the lead (capture click)', /closest\('\[data-prod\]'\);\s*if \(el\) \{ ev\.preventDefault\(\); ev\.stopPropagation\(\); openProduct\(el\.dataset\.prod\); return; \}/.test(ui) && /\}, true\);   \/\/ capture/.test(ui));
+  t('page: viewer = PDF on the left, price range then notes on the right; stacks on phones', /<div class="pv-pdf" id="pvPdf"><\/div><aside class="pv-side" id="pvSide"><\/aside>/.test(ui) &&
+    /\.pv-body\{flex:1;min-height:0;display:grid;grid-template-columns:minmax\(0,1\.7fr\) minmax\(300px,1fr\)\}/.test(ui) && /@media \(max-width:860px\)\{[^}]*\.pv\{padding:0\}/.test(ui) &&
+    ui.indexOf('Selling price range') < ui.indexOf('pvAddNote'));
+  t('page: viewer has "Copy" next to "Download PDF"; the pages become one PNG on the clipboard, asked inside the click',
+    /data-act="pvCopy"[\s\S]{0,700}Download PDF<\/a><\/div>/.test(ui) && /svg> Copy';/.test(ui) && /new ClipboardItem\(\{ 'image\/png': make \}\)/.test(ui) &&
+    /call\('productPdfData', n\)/.test(ui) && /else if \(a === 'pvCopy'\) \{ pvCopy\(el\); \}/.test(ui) && /pdf\.js\/3\.11\.174\/pdf\.min\.js/.test(ui));
+  t('page: if the browser refuses the clipboard the picture is shown to copy by hand; a fresh load forgets the old picture',
+    /\.catch\(function \(\) \{[^\n]*\n\s*make\.then\(function \(b\) \{ done\(\); if \(S\.pv && S\.pv\.n === n\) pvShowPng\(b\);/.test(ui) && /S\.pv\.info = d; S\.pvPng = null;/.test(ui) && /pvHidePng\(\); v\.classList\.remove\('on'\)/.test(ui));
+  t('page: new lead — Category required, Product optional; picking a product fills the category and shows the price',
+    /\(fid === 'L2O' && \(b\.k === fl\.phone \|\| b\.k === fl\.category\)\)/.test(ah) && !/\|\| !!b\.prod;/.test(ah) && /cat\.value = p\.c/.test(ui) && /id="prodHint"/.test(ah));
+
+  /* 19 Nov 2026: Category required / Product optional on a lead; an order's Material follows its mine */
+  t('lead: no category → refused; no product but a category → saved', /Enter the Product Category/.test(E(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'P9', 'Contact Details': '9000000009' }, null)`)) &&
+    !!R(`createEntry('aayushi', 'L2O', { 'CONTACT PERSON': 'P9', 'Contact Details': '9000000009', 'Product Category': 'Quartz' }, null)`).id);
+  const sm = R(`saveProduct('boss', { old: 'Saw Foundry Powder', name: 'Saw Foundry Powder', category: 'Soapstone Powder', min: 4200, max: 5000, unit: '₹/ton', mines: ['BSGM/NK MINERALS', ' sawariya   mines', 'bsgm/nk minerals'] })`);
+  t('products: the mines that sell a product are saved (tidied, no repeats) and reach every page', sm.ok &&
+    JSON.stringify(R(`productByName_('Saw Foundry Powder').m`)) === JSON.stringify(['BSGM/NK MINERALS', 'sawariya mines']) &&
+    R(`productsPublic_().filter(function (p) { return p.n === 'Saw Foundry Powder'; })[0].m.length`) === 2);
+  R(`saveProduct('neeraj', { old: 'Saw Foundry Powder', name: 'Saw Foundry Powder', category: 'Soapstone Powder', min: 4200, max: 5100, unit: '₹/ton' })`);
+  t('products: saving without a mines list keeps the mines', R(`productByName_('Saw Foundry Powder').m.length`) === 2 && R(`productByName_('Saw Foundry Powder').max`) === 5100);
+  R(`saveProduct('boss', { old: 'Super Powder (II)', name: 'Super Powder (II)', category: 'Soapstone Powder', min: 6000, max: 7500, unit: '₹/ton', mines: 'KHAKHUNDA MINES' })`);
+  t('order: a material of another mine is refused', /“Super Powder \(II\)” is not a material of BSGM\/NK MINERALS/.test(E(`MEMO_ = { ss: MEMO_.ss }; createEntry('boss', 'O2D', { 'PARTY NAME': 'Mine Test', 'SALES PER.': 'NAKUL', 'QTY.': '5', 'Mines/Factory': 'BSGM/NK MINERALS', 'Mat. Gr.': 'Super Powder (II)' })`)));
+  const om = R(`MEMO_ = { ss: MEMO_.ss }; createEntry('boss', 'O2D', { 'PARTY NAME': 'Mine Test', 'SALES PER.': 'NAKUL', 'QTY.': '5', 'Mines/Factory': 'Sawariya Mines', 'Mat. Gr.': 'saw foundry powder' })`);
+  t('order: a material of the mine is saved as listed (any spelling of mine and material)', R(`pick_(freshLead_('O2D', '${om.id}').b, 'Mat. Gr.')`) === 'Saw Foundry Powder');
+  t('order: a mine with no listed materials, or no material, still saves', !!R(`MEMO_ = { ss: MEMO_.ss }; createEntry('boss', 'O2D', { 'PARTY NAME': 'Mine Test', 'SALES PER.': 'NAKUL', 'QTY.': '5', 'Mines/Factory': 'RAMBASS MINES', 'Mat. Gr.': 'Quartz' })`).id &&
+    !!R(`MEMO_ = { ss: MEMO_.ss }; createEntry('boss', 'O2D', { 'PARTY NAME': 'Mine Test', 'SALES PER.': 'NAKUL', 'QTY.': '5', 'Mines/Factory': 'BSGM/NK MINERALS' })`).id);
+  t('page: new order — Mine dropdown; Material lists that mine\'s products and refills when the mine changes; product editor has the mines',
+    /if \(mm && b\.k === fl\.source\) return mineFieldHtml\(b, pre\[b\.k\]\);/.test(ah) && /if \(mm && b\.k === fl\.material\) return matFieldHtml\(/.test(ah) &&
+    /old\.outerHTML = matControl\(box\.dataset\.k, t\.value, keep\);/.test(ui) && /Pick the mine first/.test(ui) && /data-pm value=/.test(ui) && /mines: mines \};/.test(ui));
+
+  /* 19 Nov 2026: mines / dropdown switch are the Admin's; Executives only look + add notes; download; report history */
+  R(`saveProduct('neeraj', { old: 'Saw Foundry Powder', name: 'Saw Foundry Powder', category: 'Soapstone Powder', min: 4300, max: 5100, unit: '₹/ton', mines: ['NEWAI'], active: false })`);
+  t('products: a Manager\'s save changes the price but not the mines or the dropdown switch', R(`productByName_('Saw Foundry Powder').min`) === 4300 &&
+    R(`productByName_('Saw Foundry Powder').m.length`) === 2 && R(`productByName_('Saw Foundry Powder').on`) === true);
+  t('products: a Manager cannot add a product (nothing written)', /Only an Admin can add/.test(E(`saveProduct('neeraj', { name: 'Manager Grade', category: 'Talc lumps', mines: ['NEWAI'] })`)) && !R(`productByName_('Manager Grade')`));
+  t('page: Party name filter in the ribbon; it keeps only that party\'s open and closed entries',
+    /selF\('party', fid === 'L2O' \? 'Company' : 'Party name', partyOpts\(fid\)\)/.test(ah) &&
+    /if \(f\.party && partyOf\(fid, l\)\.toUpperCase\(\) !== String\(f\.party\)\.trim\(\)\.toUpperCase\(\)\) return false;/.test(ah) &&
+    /if \(!l\.closed \|\| !passTop\(fid, l, null\)\) return;/.test(ah));
+  t('page: + Add product only for Admins; new-lead Category suggestions include the Products categories',
+    /\(d\.isAdmin \? '<button class="btn btn-dark" data-act="prodNew">\+ Add product<\/button>'/.test(ui) && !/d\.canEdit \? '<button class="btn btn-dark" data-act="prodNew"/.test(ui) &&
+    /k === S\.flows\.L2O\.category\) \{[^]*?\(S\.products \|\| \[\]\)\.forEach/.test(ah));
+  t('products: Executives get the Products tab read-only; the page knows who is Admin', R(`productsData('suraj').canEdit`) === false && R(`productsData('suraj').isAdmin`) === false &&
+    R(`productsData('boss').isAdmin`) === true && R(`productsData('neeraj').isAdmin`) === false && /Only a Manager/.test(E(`uploadProductReport('suraj', 'Saw Foundry Powder', 'data:application/pdf;base64,JVBERi0=', 'r.pdf')`)));
+  const fid1 = R(`productByName_('Super Powder (II)').f`);
+  R(`uploadProductReport('neeraj', 'Super Powder (II)', 'data:application/pdf;base64,JVBERi0xLjQK', 'Report v2.pdf')`);
+  R(`uploadProductReport('boss', 'Super Powder (II)', 'data:application/pdf;base64,JVBERi0xLjQK', 'Report v3.pdf')`);
+  const hist = R(`rows_(TABS.PRODUCT_REPORTS).filter(function (r) { return r[1] === 'Super Powder (II)'; }).map(function (r) { return [r[2], String(r[3]), r[6] ? 'replaced' : 'current', String(r[7]).toLowerCase()]; })`);
+  t('reports: every version is kept in Report History; replaced ones are marked with who replaced them', hist.length === 3 && hist.filter(function (h) { return h[2] === 'current'; }).length === 1 &&
+    hist.some(function (h) { return h[1] === fid1 && h[2] === 'replaced' && h[3] === 'neeraj'; }) && hist.some(function (h) { return h[0] === 'Report v2.pdf' && h[2] === 'replaced' && !!h[3]; }));
+  const vi = R(`productInfo('suraj', 'Super Powder (II)')`), vb = R(`productInfo('neeraj', 'Super Powder (II)')`);
+  t('viewer: everyone gets a download link of the current report; Managers / Admins also see the earlier versions', /^https:\/\/drive\.google\.com\/uc\?export=download&id=FILE/.test(vi.dl) && vi.fn === 'Report v3.pdf' &&
+    vi.older.length === 0 && vb.older.length === 2 && vb.older[0].fn === 'Report v2.pdf' && /export=download/.test(vb.older[1].dl));
+  R(`saveProduct('neeraj', { old: 'Super Powder (II)', name: 'Super Powder III', category: 'Soapstone Powder' })`);
+  t('reports: the history follows a renamed product', R(`productInfo('neeraj', 'Super Powder III').older.length`) === 2);
+  t('page: Download PDF at the top right of the report (no Drive link); mines / dropdown switch only in the Admin\'s form',
+    /class="btn btn-amber btn-sm pv-dl" href="' \+ esc\(d\.dl\) \+ '"/.test(ui) && /\.pv-acts\{position:absolute;top:8px;right:8px/.test(ui) && !/pvOpen/.test(ui) &&
+    /\(admin \? '<div class="fld wide"><span>Mines that sell it/.test(ui) && /delete body\.active; delete body\.mines;/.test(ui));
+}
+
 /* ---------------- 8. page */
 const html = fs.readFileSync(path.join(DIR, 'App.html'), 'utf8'), idx = fs.readFileSync(path.join(DIR, 'Index.html'), 'utf8'), css = fs.readFileSync(path.join(DIR, 'Styles.html'), 'utf8');
 t('page: red tiles always on top of a column', /var ra = dueOf\(fid, a, k\) === 'over' \? 0 : 1, rb = dueOf\(fid, b, k\) === 'over' \? 0 : 1;   \/\/ red always on top/.test(html));
 t('page: search pins the tile on top of its column and clears filters that hide it', /S\.pin = \{ fid: fid, id: id \}/.test(html) && /if \(!passTop\(fid, l, k\)\) \{ S\.f\[bf\] = \{\}/.test(html));
 t('page: switcher for both flows next to the search bar', /id="flowSeg"/.test(idx) && idx.indexOf('id="flowSeg"') < idx.indexOf('id="searchBox"'));
 t('page: tiles green / yellow / red', /\.tile\.ok\{border-left-color:var\(--ok\)/.test(css) && /\.tile\.warn\{border-left-color:var\(--warn\)/.test(css) && /\.tile\.over\{border-left-color:var\(--bad\)/.test(css));
-t('page: Work tab, Lifecycle, Details, Notes & photos in the right drawer', /\['work', 'Work'\], \['life', 'Lifecycle'\], \['details', 'Details'\], \['notes', 'Notes & photos'/.test(html));
+t('page: Work tab, Lifecycle, Details, Notes & photos in the right drawer', /\['work', 'Work'\], \['life', 'Lifecycle'\], \['details', 'Details'\], \['notes', 'Notes<span class="ph-x"> &amp; photos<\/span>'/.test(html));
 t('page: one icon on top of the rail (no duplicate of the Pipeline button)', !/<aside class="rail">\s*<div class="brand-mark"/.test(idx));
 t('page: picking "Custom range…" opens the box and the same click does not close it', /!t\.closest\('\[data-f="late"\]'\)\) closePop\(\)/.test(html));
 t('page: form-only roles see just the form (rail, top bar, bottom bar hidden)', /if \(GEN\[S\.me\.role\]\) \{ renderGen\(\); return; \}/.test(html) && /body\.gen \.rail,body\.gen \.top,body\.gen \.bnav\{display:none!important\}/.test(css));
@@ -883,5 +1020,70 @@ t('page: suggestion lists have no size limit (they used to vanish past 150 names
 t('page: "Only their steps" shows just their step columns, no Closed column; Board picker in Settings → People', /if \(mineOnly && !myStep\(st\)\) return;/.test(html) && /if \(!mineOnly\) cols \+= closedCol\(fid\)/.test(html) && /data-scope="/.test(html) && /saveSet\(\{ aliases: al, scope: scp \}\)/.test(html));
 t('page: screen time only counts when the page is visible and used in the last 3 minutes', /document\.visibilityState === 'visible' && Date\.now\(\) - ACT\.last < 180000/.test(html));
 
+/* ---------------- 8b. phone view (28 Nov 2026) */
+{
+  const ru = fs.readFileSync(path.join(DIR, 'RosterUi.html'), 'utf8'), pu = fs.readFileSync(path.join(DIR, 'ProductsUi.html'), 'utf8');
+  t('phone: bottom bar uses short labels (Production roster → Roster)', /s: 'Roster'/.test(html) && /\(x\.s \|\| x\.t\.replace\('performance', ''\)\.trim\(\)\)/.test(html));
+  t('phone: owner box has no fixed inline width (class asel; stretches on phones)', /class="inp asel"/.test(html) && !/style="max-width:260px"/.test(html) && /\.asel\{max-width:260px\}/.test(css));
+  t('phone: People on Team are cards (table hidden), drawer tabs fit (Notes, bell)', /function peopleCards\(rows, max\)/.test(html) && /\.ppl-t\{display:none\}/.test(css) && /\.dr-tabs \.dr-remind \.rl\{display:none\}/.test(css));
+  t('phone: filter sheets full width with the page dimmed; closed drawer casts no shadow', /\.pop\{width:auto!important/.test(css) && /\.drawer:not\(\.on\)\{box-shadow:none\}/.test(css));
+  t('phone: roster rows become labelled cards; product cards no longer take the top-bar styling', /data-l="' \+ esc\(c\.l/.test(ru) && /\.ros-t td::before\{content:attr\(data-l\)/.test(ru) &&
+    /class="pc-top"/.test(pu) && !/class="top"/.test(pu));
+  t('phone: chart dates only as many as fit the width; empty Dispatch / Invoice columns left out', /fit = Math\.max\(2, Math\.floor\(\(W - pad \* 2\) \/ 58\)\)/.test(html) && /hasD \? '<th>Dispatch<\/th>'/.test(html));
+}
+
+/* ---------------- 8. Production roster (RosterUi.html, 23 Nov 2026) */
+{
+  const ru = fs.readFileSync(path.join(DIR, 'RosterUi.html'), 'utf8'), ah = fs.readFileSync(path.join(DIR, 'App.html'), 'utf8'), ix = fs.readFileSync(path.join(DIR, 'Index.html'), 'utf8');
+  t('roster: tab only for the Admin and the people ticked in "Who answers" for Confirm at station',
+    /if \(S\.me && window\.canSeeRoster && canSeeRoster\(\)\) a\.push\(\{ k: 'roster'/.test(ah) && /return S\.me\.role === 'admin' \|\| myStep\(st\);/.test(ru) && /include\('RosterUi'\)/.test(ix));
+  t('roster: Done answers the step through submitStep, Save through saveStepDraft (same server checks as the board)',
+    /call\('submitStep', ROS_FID, id, ROS_K, \{ status: status, fields: fields, note: note, photos: \[\] \}\)/.test(ru) && /call\('saveStepDraft', ROS_FID, id, ROS_K,/.test(ru));
+  t('roster: board / sync redraws go to the roster while it is open', /if \(S\.view === 'roster'\) \{ rosterSoon\(\); return; \}/.test(ah) && /if \(S\.view !== 'board'\) \{ if \(S\.view === 'roster'\) rosterSoon\(\); return; \}/.test(ah));
+  const grab = n => { const i = ru.indexOf('function ' + n + '('); let d = 0, j = ru.indexOf('{', i); for (; ; j++) { if (ru[j] === '{') d++; else if (ru[j] === '}' && !--d) break; } return ru.slice(i, j + 1); };
+  const sb = { ROS_FID: 'O2D', ROS_K: 'STATION', isLastMain: () => false, ruleOf: R('ruleOf'), S: { me: { username: 'MAHIMA', role: 'exec' } }, isOwner: l => l.owner === 'MAHIMA' };
+  vm.createContext(sb);
+  vm.runInContext(['rosDoneStatus', 'rosShows'].map(grab).join('\n') + '\nfunction rosStep() { return ST; }', sb);
+  sb.ST = { opts: ['No', 'Yes'], cfg: { rules: { No: 'stay' }, doers: ['mahima'], ownerActs: false } };
+  const a1 = vm.runInContext('rosDoneStatus(ST)', sb), a2 = vm.runInContext('rosShows({ owner: "SURAJ" })', sb);
+  sb.ST.cfg.doers = []; sb.ST.cfg.ownerActs = true;
+  const a3 = vm.runInContext('rosShows({ owner: "SURAJ" })', sb), a4 = vm.runInContext('rosShows({ owner: "MAHIMA" })', sb);
+  t('roster: Done = the answer that moves on ("Yes", not the "No" follow-up); a ticked person sees every order, an owner-only person just their own',
+    a1 === 'Yes' && a2 === true && a3 === false && a4 === true);
+
+  // sub-tabs (24 Nov 2026): which order is in which
+  vm.runInContext(grab('rosIn') + '\nfunction tileKeys(l) { return l.closed ? [] : (l.cur ? [l.cur] : []).concat(l.side || []); }', sb);
+  sb.ROS_FROM = Date.parse('2026-11-01T00:00:00+05:30');
+  const ac = Date.parse('2026-11-20T10:00:00+05:30'), old = Date.parse('2026-10-20T10:00:00+05:30');
+  const inn = l => ['fresh', 'ful', 'done'].filter(k => vm.runInContext('rosIn(' + JSON.stringify(k) + ', ' + JSON.stringify(l) + ')', sb)).join();
+  t('roster tabs: at the station = Fresh; accepted (from 1 Nov) and not ready = To be fulfilled; ready = Completed; older / lost ones stay out',
+    inn({ cur: 'STATION', s: {} }) === 'fresh' && inn({ cur: 'CLIENT_OK', s: { STATION: { a: ac } } }) === 'ful' &&
+    inn({ cur: 'DISPATCH', s: { STATION: { a: ac } }, rdy: { t: ac } }) === 'done' && inn({ cur: 'CLIENT_OK', s: { STATION: { a: old } } }) === '' &&
+    inn({ cur: null, closed: { o: 'lost' }, s: { STATION: { a: ac } } }) === '' && inn({ cur: null, closed: { o: 'won' }, s: {}, rdy: { t: ac } }) === 'done');
+  t('roster: Ready / Undo go through markProductionReady; mine + material + date range filter on top',
+    /call\('markProductionReady', id, on, ''\)/.test(ru) && ru.indexOf("sel('rosGMine'") > -1 && ru.indexOf("sel('rosGMat'") > -1 && /id="rosGFrom"/.test(ru) && /id="rosGTo"/.test(ru));
+
+  // server: markProductionReady (Roster.js)
+  const setDoers = d => R(`stepCfg_('O2D'); MEMO_['scfg_O2D'].STATION.doers = ${JSON.stringify(d)};`);
+  let rr, err = '';
+  const atSt = R(`(function () { var a = readFlow_('O2D'); for (var i = 0; i < a.length; i++) { var l = freshLead_('O2D', a[i].id); if (l.cur === 'STATION' && !l.closed) return l.id; } return ''; })()`);
+  try { R(`markProductionReady('boss', '${atSt}', true, '')`); } catch (e) { err = e.message; }
+  t('Ready refused while the order is still at Confirm at station', !!atSt && /not accepted/.test(err));
+  rr = R(`markProductionReady('boss', 'ORD-003', true, 'packed')`);
+  const evR = R(`rows_(TABS.EVENTS).filter(function (r) { return r[4] === 'ORD-003' && r[6] === 'READY'; }).length`);
+  t('Ready: saved as a READY event, the order carries rdy (who / when / station fields)', rr.ok && rr.detail.lead.rdy && rr.detail.lead.rdy.u === 'admin' && rr.detail.lead.rdy.v === 'packed' && evR === 1 && typeof rr.detail.lead.rdy.f === 'object');
+  err = ''; try { R(`markProductionReady('boss', 'ORD-003', true, '')`); } catch (e) { err = e.message; }
+  t('Ready twice is refused', /already marked ready/.test(err));
+  R(`MEMO_ = { ss: MEMO_.ss }`); setDoers([]);
+  const ownerActs = R(`stepCfg_('O2D').STATION.ownerActs`), owner3 = R(`freshLead_('O2D', 'ORD-003').owner`);
+  err = ''; try { R(`markProductionReady('vipin', 'ORD-003', false, '')`); } catch (e) { err = e.message; }
+  t('an Executive not ticked for the station step cannot undo it', (ownerActs && /VIPIN/i.test(owner3)) || /not assigned/.test(err));
+  rr = R(`markProductionReady('boss', 'ORD-003', false, '')`);
+  t('Undo: UNREADY event, the order is back to "to be fulfilled" (rdy cleared)', rr.ok && rr.detail.lead.rdy === null);
+  R(`MEMO_ = { ss: MEMO_.ss }`); setDoers(['VIPIN']);
+  t('an "Only their steps" station person still gets the orders they accepted (canSee_)', R(`rosterSees_(USERS.vipin, 'O2D', freshLead_('O2D', 'ORD-003'))`) === true &&
+    R(`rosterSees_(USERS.vipin, 'L2O', { s: { STATION: { a: 1 } } })`) === false);
+  setDoers([]);
+}
 console.log(ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

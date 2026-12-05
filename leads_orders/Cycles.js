@@ -20,6 +20,8 @@ function round2_(n) { return Math.round(n * 100) / 100; }
 function partyKey_(s) { return String(s || '').trim().toUpperCase().replace(/\s+/g, ' '); }
 function cycNo_(id) { var m = /-C(\d+)$/.exec(String(id)); return m ? Number(m[1]) : 0; }
 var TONS_MARGIN = 1.02;
+/** A truck's weight can come out a little over (weighbridge): trucks may carry up to 5 t more than the payment / order says (Admin, 24 Nov 2026). */
+var TRUCK_EXTRA_T = 5;
 /**
  * An order counts as fully sent once something is loaded and less than one truck is left: a truck always
  * carries more than 30 t, so a smaller balance cannot go (Admin, 17 Nov 2026; replaces the 5 % rule).
@@ -214,8 +216,8 @@ function addTruck(token, cid, t) {
   try {
     var cyc = truckStep_(me, cid), oid = String(pick_(cyc.b, 'Order No')).trim(), sum = orderSummary_(oid);
     var mine = sum.cycles.filter(function (c) { return c.id === cid; })[0] || { loaded: 0 }, covered = qtyNum_(((cyc.s.ADVANCE || {}).f || {})['Tons covered']);
-    if (covered > 0 && mine.loaded + wt > covered * TONS_MARGIN + 0.001) throw new Error('That is more than this cycle\'s payment covers: ' + covered + ' t covered, ' + mine.loaded + ' t already on trucks.');
-    if (sum.qty > 0 && sum.loaded + wt > sum.qty * TONS_MARGIN + 0.001) throw new Error('That is more than the order balance: ' + sum.balance + ' t left of ' + sum.qty + ' t.');
+    if (covered > 0 && mine.loaded + wt > covered + TRUCK_EXTRA_T + 0.001) throw new Error('That is more than this cycle\'s payment covers: ' + covered + ' t covered (up to ' + round2_(covered + TRUCK_EXTRA_T) + ' t allowed), ' + mine.loaded + ' t already on trucks.');
+    if (sum.qty > 0 && sum.loaded + wt > sum.qty + TRUCK_EXTRA_T + 0.001) throw new Error('That is more than the order: ' + sum.loaded + ' t already loaded of ' + sum.qty + ' t (up to ' + round2_(sum.qty + TRUCK_EXTRA_T) + ' t allowed).');
     append_(TABS.TRUCKS, [cid, oid, truck, String(t.tpt || '').trim(), String(t.mob || '').trim(), wt, new Date(), me.name, '']);
     logEvent_(me, 'CYC', cid, 'TRANSPORT', 'TRUCK', truck + ' · ' + wt + ' t added', { detail: { truck: truck, tpt: t.tpt || '', mob: t.mob || '', wt: wt } });
     return afterTrucks_(me, cid, oid, truck + ' added (' + wt + ' t).');

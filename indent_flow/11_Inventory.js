@@ -260,7 +260,7 @@ function listInventory_(token, p) {
 /** Which site's stock this person is looking at. */
 function inventorySiteFor_(actor, wanted, strict) {
   var mine = String(actor.Site || '').toUpperCase().trim();
-  if (roleNeedsSite_(actor.Role)) {
+  if (siteLocked_(actor)) {
     if (!isSite_(mine)) {
       throw new Error('Your account is not attached to a site yet, so there is no stock to show. ' +
                       'Ask the administrator to set your site in Users.');
@@ -529,7 +529,7 @@ function setOpeningStock_(token, p) {
  *  An unknown item is booked but not invented — the ledger still records the
  *  movement, with a blank balance, because there is no row to balance.
  */
-function adjustStock_(site, indentId, name, partNumber, delta, txnType, actor, remarks, issuedTo) {
+function adjustStock_(site, indentId, name, partNumber, delta, txnType, actor, remarks, issuedTo, at) {
   var tab = invSheet_(site);
   var d = num_(delta, 0);
   var r = tab ? findItem_(site, name, partNumber) : null;
@@ -556,7 +556,7 @@ function adjustStock_(site, indentId, name, partNumber, delta, txnType, actor, r
   logStock_(site, indentId,
             r ? safeStr_(r.Item_Name) : name,
             r ? (safeStr_(r.Part_Number) || safeStr_(partNumber)) : partNumber,
-            d, txnType, balance, actor, remarks, true, issuedTo);
+            d, txnType, balance, actor, remarks, true, issuedTo, at);
   if (r) refreshItemFigures_(site, r.Item_Code);
   return balance;
 }
@@ -599,9 +599,13 @@ function shelfFor_(site, name, partNumber) {
 /** `moves` says whether this row actually changed the shelf. A checkpoint
  *  (a hub count, a counter purchase in transit) records the quantity but
  *  leaves the figure alone, and must not be summed as a movement. */
-function logStock_(site, indentId, name, partNumber, qty, txnType, balance, actor, remarks, moves, issuedTo) {
+/* `at` (optional): when it happened, if not now — a manual stock out is dated the day
+   the goods were taken, which can be before the day it is written down. */
+var _LAST_TXN_ID = '';   // the Transaction_ID logStock_ wrote last (a manual out returns it for Undo)
+function logStock_(site, indentId, name, partNumber, qty, txnType, balance, actor, remarks, moves, issuedTo, at) {
+  _LAST_TXN_ID = 'TXN-' + uuid_().slice(0, 8);
   insert_(SH.STOCK, {
-    Transaction_ID: 'TXN-' + uuid_().slice(0, 8),
+    Transaction_ID: _LAST_TXN_ID,
     Indent_ID     : safeStr_(indentId),
     Product_Name  : safeStr_(name),
     Part_Number   : safeStr_(partNumber),
@@ -611,7 +615,7 @@ function logStock_(site, indentId, name, partNumber, qty, txnType, balance, acto
     Balance_After : balance === '' ? '' : balance,
     Actor_ID      : actor ? actor.User_ID : 'SYSTEM',
     Actor_Name    : actor ? actor.Name : 'System',
-    Timestamp     : now_(),
+    Timestamp     : at || now_(),
     Remarks       : safeStr_(remarks),
     Moves_Stock   : moves ? 'Y' : 'N',
     Issued_To     : safeStr_(issuedTo)
@@ -625,13 +629,13 @@ function logStock_(site, indentId, name, partNumber, qty, txnType, balance, acto
   if (moves && truthy_(getSetting_('IMS_PUSH_ENABLED'))) {
     var imsType = "";
     var upperTxn = String(txnType).toUpperCase();
-    if (['RECEIVED_AT_PLANT', 'RETURNED_TO_STOCK', 'TRANSFER_IN'].indexOf(upperTxn) !== -1) {
+    if (['RECEIVED_AT_PLANT', 'RETURNED_TO_STOCK', 'TRANSFER_IN', 'MANUAL_OUT_UNDO'].indexOf(upperTxn) !== -1) {
       imsType = "In";
-    } else if (['ISSUED', 'TAKEN_BY_REQUESTER', 'TRANSFER_OUT'].indexOf(upperTxn) !== -1) {
+    } else if (['ISSUED', 'TAKEN_BY_REQUESTER', 'TRANSFER_OUT', 'MANUAL_OUT'].indexOf(upperTxn) !== -1) {
       imsType = "Out";
     }
     if (imsType !== "") {
-      var at = new Date();
+      var at = at || new Date();
       afterLock_(function () { pushToExternalIMS_(site, at, imsType, partNumber, name, qty, remarks); });
     }
   }
@@ -703,7 +707,7 @@ function reconcileStock_(token) {
    demand, and counting it would inflate every reorder point that
    depends on it.
    ================================================================== */
-var CONSUMPTION_TYPES = ['ISSUED', 'TAKEN_BY_REQUESTER'];
+var CONSUMPTION_TYPES = ['ISSUED', 'TAKEN_BY_REQUESTER', 'MANUAL_OUT', 'MANUAL_OUT_UNDO'];
 
 function updateConsumption(lookbackDays) {
   var days = num_(lookbackDays, 0) || num_(getSetting_('CONSUMPTION_LOOKBACK_DAYS'), 0) ||
@@ -718,9 +722,10 @@ function updateConsumption(lookbackDays) {
     var at = toDate_(r.Timestamp);
     if (!at || at < from || at > to) return;
     var q = num_(r.Quantity, 0);
-    if (q >= 0) return;
+    var undo = String(r.Transaction_Type).toUpperCase() === 'MANUAL_OUT_UNDO';
+    if (q >= 0 && !undo) return;
     var k = String(r.Site || '').toUpperCase().trim() + '::' + itemKey_(r.Product_Name);
-    used[k] = (used[k] || 0) + (-q);
+    used[k] = (used[k] || 0) - q;      // an out (−q) adds to the use; an undo (+q) takes it back off
   });
 
   var touched = 0;
@@ -729,7 +734,7 @@ function updateConsumption(lookbackDays) {
     if (!tab) return;
     readAll_(tab).forEach(function (r) {
       if (!truthy_(r.Active)) return;
-      var qty = used[site + '::' + itemKey_(r.Item_Name)] || 0;
+      var qty = Math.max(0, used[site + '::' + itemKey_(r.Item_Name)] || 0);
       var adc = Math.round((qty / days) * 100) / 100;
       var rop = blankNum_(r.ROP_Override) === ''
         ? reorderPointOf_(adc, r.Lead_Time_Days, r.Safety_Stock)
@@ -879,7 +884,7 @@ function itemLedger_(token, p) {
   /* The ledger names who took what and how much is left. That is the store's
      working record and the purchase team's evidence; it is not something a
      requester needs to raise an indent, and it is not theirs to browse. */
-  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN']);
+  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN', 'STOCK_MANAGER']);
   p = p || {};
   var site  = inventorySiteFor_(actor, p.site);
   var range = dateRange_(p.range, p.from, p.to);
@@ -985,7 +990,7 @@ function rangeOut_(range) {
 /** Every site this person may look at. */
 function sitesVisibleTo_(actor) {
   var mine = String(actor.Site || '').toUpperCase().trim();
-  if (roleNeedsSite_(actor.Role) && isSite_(mine)) return [mine];
+  if (siteLocked_(actor) && isSite_(mine)) return [mine];
   return siteList_();
 }
 
@@ -1002,7 +1007,7 @@ function itemPickList_(site) {
    History — every movement at a site over a period
    ================================================================== */
 function stockHistory_(token, p) {
-  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN']);
+  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN', 'STOCK_MANAGER']);
   p = p || {};
   var site  = inventorySiteFor_(actor, p.site);
   var range = dateRange_(p.range, p.from, p.to);
@@ -1059,7 +1064,7 @@ function stockHistory_(token, p) {
    officer can work down all four in one pass.
    ================================================================== */
 function reorderList_(token, p) {
-  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN']);
+  var actor = requireRole_(token, ['STORE', 'PURCHASE', 'ADMIN', 'STOCK_MANAGER']);
   p = p || {};
   var sites = sitesVisibleTo_(actor);
   if (safeStr_(p.site) && sites.indexOf(String(p.site).toUpperCase()) !== -1) {

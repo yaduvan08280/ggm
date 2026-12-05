@@ -1,0 +1,448 @@
+<style>
+/* ---- Product details (Products.js): links, the viewer, the Products tab ---- */
+.prod-a{color:inherit;text-decoration:underline;text-decoration-color:var(--amber-deep);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer;font-weight:inherit}
+.prod-a:hover{background:var(--amber-wash);border-radius:4px}
+.pv{position:fixed;inset:0;z-index:70;background:rgba(27,26,23,.55);display:none;padding:18px}
+.pv.on{display:flex;align-items:stretch;justify-content:center}
+.pv-in{background:var(--bg);border-radius:var(--r-lg);box-shadow:var(--shadow-lift);width:min(1400px,100%);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pv-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--surface)}
+.pv-head .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:750}
+.pv-head h3{font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.pv-head .grow{flex:1;min-width:0}
+.pv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr)}
+.pv-pdf{background:var(--charcoal-2);min-height:0;display:flex;position:relative}
+.pv-acts{position:absolute;top:8px;right:8px;z-index:2;display:flex;gap:6px}
+.pv-dl{display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.pv-png{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--charcoal-2);padding:14px;text-align:center}
+.pv-png .pv-acts{position:sticky;top:0;justify-content:flex-end;margin-bottom:10px}
+.pv-png p{color:var(--on-charcoal);font-size:13px;line-height:1.5;margin:0 auto 10px;max-width:520px}
+.pv-png img{max-width:100%;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.4)}
+.pv-old{font-size:12.5px;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.pv-old span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-pdf iframe{flex:1;width:100%;height:100%;border:0;background:#525659}
+.pv-nopdf{margin:auto;text-align:center;color:var(--on-charcoal);opacity:.85;padding:30px;font-size:13.5px;line-height:1.6}
+.pv-side{overflow:auto;padding:18px;border-left:1px solid var(--line);background:var(--surface)}
+.pv-price{background:var(--amber-wash);border-radius:var(--r-md);padding:14px 16px}
+.pv-price .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);font-weight:750}
+.pv-price .v{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.pv-price .v small{font-size:13px;font-weight:650;color:var(--ink-soft)}
+.pv-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pv-note{border:1px solid var(--line);background:var(--surface2);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:8px}
+.pv-note .x{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5}
+.pv-note .m{font-size:11px;color:var(--ink-faint);margin-top:6px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pv-note .m b{color:var(--ink-soft);font-weight:700}
+.pv-add textarea{min-height:70px;resize:vertical}
+.pv-add .act-foot{display:flex;justify-content:flex-end;margin-top:8px}
+@media (max-width:860px){
+  .pv{padding:0}
+  .pv-in{border-radius:0}
+  .pv-body{display:flex;flex-direction:column;overflow:auto}
+  .pv-pdf{flex:0 0 62vh}
+  .pv-side{border-left:0;border-top:1px solid var(--line);overflow:visible}
+}
+.prod-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.prod-card{display:flex;flex-direction:column;gap:10px}
+.prod-grid .card+.card{margin-top:0}
+.prod-card.off{opacity:.62}
+.prod-card .pc-top{display:flex;align-items:flex-start;gap:10px}
+.prod-card .pc-top .grow{flex:1;min-width:0}
+.prod-card h4{font-size:15px;font-weight:800;letter-spacing:-.01em;word-break:break-word}
+.prod-card .cat{font-size:12px;color:var(--ink-faint);margin-top:2px}
+.prod-card .price{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.prod-card .price.none{font-size:12.5px;font-weight:600;color:var(--ink-faint)}
+.prod-card .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.prod-card .rep{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:6px;min-width:0}
+.prod-card .rep span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prod-tag{font-size:11px;font-weight:700;border-radius:10px;padding:3px 8px;background:var(--line-soft);color:var(--ink-soft);flex-shrink:0;white-space:nowrap}
+.prod-tag.ok{background:var(--ok-wash);color:var(--ok)}
+.prod-tag.warn{background:var(--warn-wash);color:var(--warn)}
+.prod-hint{font-size:12px;color:var(--ink-soft);margin-top:6px}
+.prod-hint:empty{display:none}
+.mine-chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;padding:4px 0}.mine-chk label{display:flex;align-items:center;gap:6px;cursor:pointer}
+</style>
+<script>
+/* ============================================================
+   Product details (server: Products.js)
+   - PRODUCT NAME of a lead is a link when it is in the product list
+   - the viewer: report PDF on the left, price range + notes on the right
+   - "Products" tab: Admins change everything, Managers name / category / prices / report of existing products (only Admins add),
+     Executives only look, download the report and add notes
+   ============================================================ */
+IC.box = '<path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/>';
+
+function prodKey(s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toUpperCase(); }
+function prodOf(v) {
+  var k = prodKey(v), a = S.products || [];
+  if (!k) return null;
+  for (var i = 0; i < a.length; i++) if (prodKey(a[i].n) === k) return a[i];
+  return null;
+}
+/** A value as a product link (or plain text when it is not in the list). */
+function prodVal(v) {
+  var p = prodOf(v);
+  return p ? '<a class="prod-a" data-prod="' + esc(p.n) + '" title="Product details">' + esc(v) + '</a>' : esc(v);
+}
+/* ---- New order: Mine is a dropdown and Material shows only what that mine sells (Products tab → Mines) */
+function prodMines() {
+  var m = {};
+  (S.products || []).forEach(function (p) { if (p.on) (p.m || []).forEach(function (x) { var k = prodKey(x); if (k && !m[k]) m[k] = x; }); });
+  return m;
+}
+function mineMode() { return Object.keys(prodMines()).length > 0; }
+/** Mines with listed materials, plus the mines already used on orders (their Material stays free text). */
+function mineList() {
+  var m = prodMines();
+  try { suggestVals('O2D', FL('O2D').source).forEach(function (v) { var k = prodKey(v); if (k && !m[k]) m[k] = String(v).trim(); }); } catch (e) {}
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.localeCompare(b); });
+}
+function mineProducts(mine) {
+  var k = prodKey(mine);
+  if (!k) return [];
+  return (S.products || []).filter(function (p) { return p.on && (p.m || []).some(function (x) { return prodKey(x) === k; }); })
+    .map(function (p) { return p.n; }).sort(function (a, b) { return a.localeCompare(b); });
+}
+function mineFieldHtml(b, val) {
+  var opts = mineList(), v = String(val || '').trim();
+  if (v && opts.map(prodKey).indexOf(prodKey(v)) < 0) opts.unshift(v);
+  return '<label class="fld"><span>' + esc(nice(b.k)) + ' <i>*</i></span><select class="inp" data-fld="' + esc(b.k) + '" data-mine="1"><option value="">—</option>' +
+    opts.map(function (o) { return '<option' + (prodKey(o) === prodKey(v) ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+}
+function matControl(k, mine, val) {
+  var list = mineProducts(mine), nm = ' data-fld="' + esc(k) + '"';
+  if (!String(mine || '').trim()) return '<select class="inp"' + nm + ' disabled><option value="">Pick the mine first</option></select>';
+  if (!list.length) return '<input class="inp" type="text"' + nm + ' value="' + esc(val || '') + '" placeholder="Type the material">';
+  var on = list.filter(function (n) { return prodKey(n) === prodKey(val); })[0] || '';
+  return '<select class="inp"' + nm + '><option value="">—</option>' + list.map(function (n) { return '<option' + (n === on ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+}
+function matHint(mine, want) {
+  var list = mineProducts(mine), w = String(want || '').trim();
+  if (!String(mine || '').trim()) return w ? 'Lead asked for: <b>' + esc(w) + '</b>' : '';
+  if (!list.length) return 'No materials listed for this mine yet.';
+  var has = list.some(function (n) { return prodKey(n) === prodKey(w); });
+  return list.length + ' material' + (list.length === 1 ? '' : 's') + ' of this mine' + (w && !has ? ' · lead asked for <b>' + esc(w) + '</b>' : '');
+}
+function matFieldHtml(b, val, mine) {
+  return '<label class="fld" id="matFld" data-k="' + esc(b.k) + '" data-want="' + esc(val || '') + '"><span>' + esc(nice(b.k)) + '</span>' +
+    matControl(b.k, mine, val) + '<div class="prod-hint" id="matHint">' + matHint(mine, val) + '</div></label>';
+}
+function isProdRef(fid, ref) { return fid === 'L2O' && String(ref).toLowerCase() === ('base:' + FL('L2O').material).toLowerCase(); }
+function inr(n) { return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function priceText(p) {
+  var has = function (x) { return x !== '' && x != null && !isNaN(Number(x)); };
+  var unit = String(p.u || '').replace(/^\s*(₹|rs\.?|inr)?\s*\/?\s*/i, '');   // "₹/ton" → "ton"
+  var a = has(p.min), b = has(p.max), u = unit ? ' <small>/ ' + esc(unit) + '</small>' : '';
+  if (!a && !b) return '';
+  if (a && b && Number(p.min) !== Number(p.max)) return '₹ ' + inr(p.min) + ' – ' + inr(p.max) + u;
+  return (a && !b ? 'from ' : !a && b ? 'up to ' : '') + '₹ ' + inr(a ? p.min : p.max) + u;
+}
+function canProd() { return S.me && (S.me.role === 'admin' || S.me.role === 'manager'); }
+
+/* ---------------------------------------------------------------- the viewer */
+function pvEl() {
+  var v = $('pv');
+  if (v) return v;
+  v = document.createElement('div'); v.id = 'pv'; v.className = 'pv';
+  v.innerHTML = '<div class="pv-in" role="dialog" aria-modal="true" aria-labelledby="pvName">' +
+    '<div class="pv-head"><span class="av" style="background:var(--amber);color:var(--ink)">' + ic('box', 'width:15px;height:15px') + '</span>' +
+      '<div class="grow"><div class="k">Product details</div><h3 id="pvName"></h3></div>' +
+      '<button class="btn btn-ghost btn-sm" data-act="pvClose" aria-label="Close">✕</button></div>' +
+    '<div class="pv-body"><div class="pv-pdf" id="pvPdf"></div><aside class="pv-side" id="pvSide"></aside></div></div>';
+  v.addEventListener('click', function (ev) { if (ev.target === v) pvClose(); });
+  document.body.appendChild(v);
+  return v;
+}
+function pvClose() { var v = $('pv'); if (v) { pvHidePng(); v.classList.remove('on'); $('pvPdf').innerHTML = ''; } S.pv = null; }
+function openProduct(name) {
+  var p = prodOf(name); if (!p) return;
+  var v = pvEl();
+  S.pv = { n: p.n, info: null };
+  $('pvName').textContent = p.n;
+  $('pvPdf').innerHTML = '<div class="pv-nopdf"><div class="spin"></div></div>';
+  pvSide({ n: p.n, c: p.c, min: p.min, max: p.max, u: p.u, notes: null });
+  v.classList.add('on');
+  call('productInfo', p.n).then(function (d) { if (S.pv && S.pv.n === p.n) pvShow(d); }).catch(function (e) { if (S.pv) $('pvPdf').innerHTML = '<div class="pv-nopdf">' + esc(errMsg(e)) + '</div>'; });
+}
+function pvShow(d) {
+  S.pv.info = d; S.pvPng = null;   // a fresh load (maybe a new report): the copied picture is made again
+  $('pvName').textContent = d.n;
+  if (d.pdf) {
+    $('pvPdf').innerHTML = '<iframe src="' + esc(d.pdf) + '" title="' + esc(d.n) + ' report" allow="autoplay"></iframe>' +
+      '<div class="pv-acts"><button class="btn btn-dark btn-sm pv-dl" data-act="pvCopy" title="Copy the report as a picture, to paste into WhatsApp, mail or chat">' + PV_COPY_LABEL + '</button>' +
+      '<a class="btn btn-amber btn-sm pv-dl" href="' + esc(d.dl) + '" target="_blank" rel="noopener" download title="Download ' + esc(d.fn || 'the report') + '">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg> Download PDF</a></div>';
+  } else {
+    $('pvPdf').innerHTML = '<div class="pv-nopdf">No report uploaded for this product yet.' +
+      (d.canEdit ? '<br><button class="btn btn-amber btn-sm" style="margin-top:12px" data-act="prodPdf" data-n="' + esc(d.n) + '">Upload the report PDF</button>' : '<br>A Manager can add it in the Products tab.') + '</div>';
+  }
+  pvSide(d);
+}
+/* ---- Copy: browsers cannot put a PDF file on the clipboard (only text and pictures), so the report's
+   pages are drawn one under the other into a single picture and that is copied (25 Nov 2026). */
+var PV_COPY_LABEL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg> Copy';
+var PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+function pdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJs.p) return pdfJs.p;
+  return (pdfJs.p = new Promise(function (res, rej) {
+    var sc = document.createElement('script'); sc.src = PDFJS_URL;
+    sc.onload = function () {
+      var L = window.pdfjsLib;
+      if (!L) { pdfJs.p = null; return rej(new Error('Could not load the PDF reader.')); }
+      L.GlobalWorkerOptions.workerSrc = PDFJS_URL.replace('pdf.min.js', 'pdf.worker.min.js');
+      res(L);
+    };
+    sc.onerror = function () { pdfJs.p = null; rej(new Error('Could not load the PDF reader. Check the internet and try again.')); };
+    document.head.appendChild(sc);
+  }));
+}
+/** base64 PDF -> one PNG with every page under the other (1240 px wide, shrunk to stay under 30,000 px tall). */
+function pdfToPng(b64) {
+  var raw = atob(b64), bytes = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return pdfJs().then(function (L) { return L.getDocument({ data: bytes }).promise; }).then(function (doc) {
+    var pages = [];
+    for (var n = 1; n <= doc.numPages; n++) pages.push(doc.getPage(n));
+    return Promise.all(pages);
+  }).then(function (list) {
+    var W = 1240, GAP = 16, MAXH = 30000;
+    var sizes = list.map(function (pg) { var v = pg.getViewport({ scale: 1 }); return { pg: pg, s: W / v.width, h: v.height * W / v.width }; });
+    var total = sizes.reduce(function (t, x) { return t + x.h; }, 0) + GAP * (sizes.length - 1);
+    var k = Math.min(1, MAXH / total), big = document.createElement('canvas');
+    big.width = Math.round(W * k); big.height = Math.round(total * k);
+    var ctx = big.getContext('2d');
+    ctx.fillStyle = '#d6d3cc'; ctx.fillRect(0, 0, big.width, big.height);
+    var y = 0;
+    return sizes.reduce(function (chain, x) {
+      return chain.then(function () {
+        var vp = x.pg.getViewport({ scale: x.s * k }), c = document.createElement('canvas');
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+        return x.pg.render({ canvasContext: cx, viewport: vp }).promise.then(function () { ctx.drawImage(c, 0, Math.round(y)); y += vp.height + GAP * k; });
+      });
+    }, Promise.resolve()).then(function () {
+      return new Promise(function (res, rej) { big.toBlob(function (b) { if (b) res(b); else rej(new Error('Could not make the picture.')); }, 'image/png'); });
+    });
+  });
+}
+function pvCopy(btn) {
+  var d = S.pv && S.pv.info;
+  if (!d || !d.pdf) return;
+  var n = d.n;
+  var make = S.pvPng && S.pvPng.n === n ? Promise.resolve(S.pvPng.blob)
+    : call('productPdfData', n).then(function (r) { return pdfToPng(r.b64); }).then(function (b) { S.pvPng = { n: n, blob: b }; return b; });
+  btn.disabled = true; btn.textContent = 'Copying…';
+  var done = function () { btn.disabled = false; btn.innerHTML = PV_COPY_LABEL; };
+  // the clipboard must be asked inside the click, so the picture goes in as a promise
+  var go = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write
+    ? navigator.clipboard.write([new ClipboardItem({ 'image/png': make })]) : Promise.reject(new Error('no clipboard'));
+  go.then(function () { done(); toast('Report copied as a picture. Paste it with Ctrl+V (phone: long-press, then Paste).', 'ok'); })
+    .catch(function () {   // the browser refused the clipboard: show the picture so it can be copied by hand
+      make.then(function (b) { done(); if (S.pv && S.pv.n === n) pvShowPng(b); }).catch(function (e) { done(); fail(e); });
+    });
+}
+function pvShowPng(blob) {
+  pvHidePng();
+  var url = URL.createObjectURL(blob), box = document.createElement('div');
+  box.className = 'pv-png'; box.id = 'pvPng'; box.dataset.url = url;
+  box.innerHTML = '<div class="pv-acts"><a class="btn btn-amber btn-sm pv-dl" href="' + url + '" download="' + esc((S.pv.n || 'report') + '.png') + '">Download picture</a>' +
+    '<button class="btn btn-dark btn-sm pv-dl" data-act="pvHidePng">✕ Close</button></div>' +
+    '<p>This browser did not allow copying. Right-click the picture → <b>Copy image</b> (phone: long-press it → Copy).</p><img alt="Report" src="' + url + '">';
+  $('pvPdf').appendChild(box);
+}
+function pvHidePng() { var b = $('pvPng'); if (b) { URL.revokeObjectURL(b.dataset.url); b.remove(); } }
+function pvSide(d) {
+  var pr = priceText(d), kept = $('pvNote') ? $('pvNote').value : '';
+  var h = '<div class="pv-price"><div class="k">Selling price range</div><div class="v">' + (pr || '<small>Not set yet</small>') + '</div></div>' +
+    '<div class="pv-meta">' + (d.c ? '<span class="prod-tag">' + esc(d.c) + '</span>' : '') +
+      (d.canEdit ? '<button class="lnk" data-act="prodEdit" data-n="' + esc(d.n) + '">Edit price / name</button>' : '') + '</div>';
+  h += '<div class="sec-t">Notes <span>' + (d.notes ? d.notes.length : '') + '</span></div>';
+  h += '<div class="pv-add"><textarea class="inp" id="pvNote" maxlength="1500" placeholder="Use cases, industries it is used in, what customers ask… everyone will see it"></textarea>' +
+    '<div class="act-foot"><button class="btn btn-dark btn-sm" data-act="pvAddNote">Add note</button></div></div>';
+  if (d.older && d.older.length) h += '<div class="sec-t">Earlier reports <span>' + d.older.length + '</span></div>' + d.older.map(function (o) {
+    return '<div class="pv-old"><span title="' + esc(o.fn) + '">' + esc(o.fn || 'Report') + ' <span class="hint">· ' + esc(o.at ? fDate(o.at) : '') + (o.by ? ' · ' + esc(o.by) : '') + '</span></span>' +
+      '<a class="lnk" href="' + esc(o.dl) + '" target="_blank" rel="noopener" download>Download</a></div>';
+  }).join('');
+  if (d.notes === null) h += '<div class="dr-load"><div class="spin"></div></div>';
+  else h += d.notes.length ? d.notes.map(function (n) {
+    return '<div class="pv-note"><div class="x">' + esc(n.x) + '</div><div class="m"><span><b>' + esc(n.n || n.u) + '</b>' + (n.r ? ' · ' + esc(n.r) : '') + ' · ' + esc(fDT(n.t)) + '</span>' +
+      (n.del ? '<button class="lnk" data-act="pvDelNote" data-id="' + esc(n.id) + '">Remove</button>' : '') + '</div></div>';
+  }).join('') : '<div class="empty" style="padding:14px 4px">No notes yet. Add the first one.</div>';
+  $('pvSide').innerHTML = h;
+  if (kept && $('pvNote')) $('pvNote').value = kept;
+}
+function pvAddNote(btn) {
+  var t = $('pvNote'), text = (t.value || '').trim();
+  if (!text) { toast('Write the note first.', 'err'); t.focus(); return; }
+  btn.disabled = true;
+  call('addProductNote', S.pv.n, text).then(function (d) { t.value = ''; btn.disabled = false; pvShowSideOnly(d); toast('Note added — everyone can see it.', 'ok'); })
+    .catch(function (e) { btn.disabled = false; fail(e); });
+}
+function pvShowSideOnly(d) { if (!S.pv) return; S.pv.info = d; pvSide(d); }   // the PDF is not reloaded
+function pvDelNote(id) {
+  if (!confirm('Remove this note? It cannot be brought back.')) return;
+  call('deleteProductNote', id).then(function (d) { pvShowSideOnly(d); toast('Note removed.', 'ok'); }).catch(fail);
+}
+
+/* ---------------------------------------------------------------- Products tab */
+function renderProducts() {
+  if (!S.prodData) $('view').innerHTML = '<div class="page"><div class="dr-load"><div class="spin"></div></div></div>';
+  else drawProducts();
+  call('productsData').then(function (d) { S.prodData = d; if (S.view === 'prod') drawProducts(); })
+    .catch(function (e) { if (S.view === 'prod') $('view').innerHTML = '<div class="page"><div class="empty">' + esc(errMsg(e)) + '</div></div>'; });
+}
+function drawProducts() {
+  var d = S.prodData, list = (d.list || []).slice().sort(function (a, b) { return (b.on - a.on) || a.n.localeCompare(b.n); });
+  var q = String(S.prodQ || '').trim().toLowerCase();
+  var shown = q ? list.filter(function (p) { return (p.n + ' ' + p.c + ' ' + (p.m || []).join(' ')).toLowerCase().indexOf(q) > -1; }) : list;
+  var h = '<div class="page"><div class="card-h" style="margin-top:6px"><div><h3>Products</h3><div class="sub">' +
+    (d.canEdit ? 'The fixed list in the new-lead PRODUCT NAME dropdown; on a new order the Material list shows the products of the chosen mine. ' : '') + 'Click a product name to see its report, price range and notes, download the report and add a note.</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" id="prodQ" placeholder="Search products" style="width:200px" value="' + esc(S.prodQ || '') + '">' +
+    (d.isAdmin ? '<button class="btn btn-dark" data-act="prodNew">+ Add product</button>' : '') + '</div></div>';
+  if (!list.length) {
+    h += '<div class="card"><div class="empty">No products yet.' + (d.isAdmin ? ' Add the materials you sell — they become the dropdown on the new-lead form.' : '') + '</div></div>';
+  } else {
+    h += '<div class="prod-grid">' + shown.map(function (p) {
+      var pr = priceText(p);
+      return '<div class="card prod-card' + (p.on ? '' : ' off') + '">' +
+        '<div class="pc-top"><div class="grow"><h4><a class="prod-a" data-prod="' + esc(p.n) + '">' + esc(p.n) + '</a></h4>' +
+          '<div class="cat">' + esc(p.c || 'No category') + '</div>' +
+          '<div class="cat">' + ((p.m || []).length ? 'Mines: ' + esc(p.m.join(', ')) : 'No mine set — not offered on orders') + '</div></div>' +
+          (p.on ? '' : '<span class="prod-tag warn">Not in dropdown</span>') + '</div>' +
+        '<div class="price' + (pr ? '' : ' none') + '">' + (pr || 'Price range not set') + '</div>' +
+        '<div class="rep">' + ic('sheet', 'width:14px;height:14px') + (p.pdf ? '<span title="' + esc(p.fn) + '">' + esc(p.fn || 'Report PDF') + '</span><span class="prod-tag ok">PDF</span>' : '<span>No report PDF yet</span>') + '</div>' +
+        '<div class="row"><span class="prod-tag">' + p.notes + ' note' + (p.notes === 1 ? '' : 's') + '</span>' +
+          (p.by ? '<span class="hint">changed by ' + esc(p.by) + (p.at ? ' · ' + esc(fDate(p.at)) : '') + '</span>' : '') + '</div>' +
+        (d.canEdit ? '<div class="row" style="margin-top:2px"><button class="btn btn-ghost btn-sm" data-act="prodEdit" data-n="' + esc(p.n) + '">Edit</button>' +
+          '<button class="btn btn-ghost btn-sm" data-act="prodPdf" data-n="' + esc(p.n) + '">' + (p.pdf ? 'Replace PDF' : 'Upload PDF') + '</button></div>' : '') +
+      '</div>';
+    }).join('') + '</div>' + (q && !shown.length ? '<div class="empty">No product matches “' + esc(S.prodQ) + '”.</div>' : '');
+  }
+  h += '</div>';
+  var focus = document.activeElement && document.activeElement.id === 'prodQ';
+  $('view').innerHTML = h;
+  if (focus) { var i = $('prodQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function prodCategories() {
+  var m = {};
+  (S.products || []).forEach(function (p) { if (p.c) m[p.c.toUpperCase()] = p.c; });
+  try { distinct('L2O', function (l) { return pick(l.b, FL('L2O').category); }).forEach(function (x) { if (!m[x.v.toUpperCase()]) m[x.v.toUpperCase()] = x.v; }); } catch (e) {}
+  return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.localeCompare(b); });
+}
+function prodForm(name) {
+  var p = name ? ((S.prodData && S.prodData.list) || S.products || []).filter(function (x) { return prodKey(x.n) === prodKey(name); })[0] : null;
+  p = p || { n: '', c: '', min: '', max: '', u: '₹/ton', on: true, m: [] };
+  var admin = !!(S.prodData && S.prodData.isAdmin) || (S.me && S.me.role === 'admin');
+  var pm = (p.m || []).map(prodKey), known = mineList();
+  (p.m || []).forEach(function (x) { if (known.map(prodKey).indexOf(prodKey(x)) < 0) known.push(x); });
+  $('modalBody').innerHTML = '<h2>' + (name ? 'Edit product' : 'Add a product') + '</h2>' +
+    '<p class="msub">' + (name ? 'Leads already saved keep the name they have; notes follow a renamed product.' : 'It appears in the PRODUCT NAME dropdown on the new-lead form straight away.') + '</p>' +
+    '<datalist id="prodCats">' + prodCategories().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
+    '<datalist id="prodUnits"><option value="₹/ton"><option value="₹/kg"><option value="₹/bag"><option value="₹/sq ft"><option value="₹/piece"></datalist>' +
+    '<div class="form-grid" id="prodF" data-old="' + esc(name || '') + '">' +
+      '<label class="fld wide"><span>Product name <i>*</i></span><input class="inp" data-pf="name" maxlength="120" value="' + esc(p.n) + '" placeholder="e.g. Saw Foundry Powder"></label>' +
+      '<label class="fld wide"><span>Category <span class="hint">(fills Product Category on the lead)</span></span><input class="inp" data-pf="category" list="prodCats" value="' + esc(p.c) + '" placeholder="e.g. Soapstone Powder"></label>' +
+      '<label class="fld"><span>Price from (₹)</span><input class="inp" data-pf="min" inputmode="decimal" value="' + esc(p.min) + '"></label>' +
+      '<label class="fld"><span>Price to (₹)</span><input class="inp" data-pf="max" inputmode="decimal" value="' + esc(p.max) + '"></label>' +
+      '<label class="fld"><span>Per</span><input class="inp" data-pf="unit" list="prodUnits" value="' + esc(p.u) + '"></label>' +
+      (admin ? '<div class="fld wide"><span>Mines that sell it <span class="hint">(a new order shows it under these mines)</span></span><div class="mine-chk">' +
+        known.map(function (x) { return '<label><input type="checkbox" data-pm value="' + esc(x) + '"' + (pm.indexOf(prodKey(x)) > -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
+        '<input class="inp" id="pmOther" placeholder="Another mine (type its name; separate several with commas)" style="margin-top:6px"></div>' +
+      '<label class="fld" style="justify-content:flex-end"><span>In the new-lead dropdown</span><select class="inp" data-pf="active"><option value="1"' + (p.on ? ' selected' : '') + '>Yes</option><option value="0"' + (p.on ? '' : ' selected') + '>No — keep it, but hide it</option></select></label>'
+      : '<div class="fld wide"><span>Mines <span class="hint">(set by an Admin)</span></span><div class="hint" style="padding:4px 0">' + esc((p.m || []).join(', ') || 'None yet') + '</div></div>') +
+    '</div>' +
+    '<div class="modal-foot"><button class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-dark" data-act="prodSave">Save</button></div>';
+  $('modal').classList.add('on');
+  setTimeout(function () { var i = document.querySelector('[data-pf="name"]'); if (i && !name) i.focus(); }, 30);
+}
+function prodSave(btn) {
+  var f = $('prodF'), v = {};
+  [].forEach.call(f.querySelectorAll('[data-pf]'), function (el) { v[el.dataset.pf] = el.value; });
+  var mines = [].filter.call(f.querySelectorAll('[data-pm]'), function (c) { return c.checked; }).map(function (c) { return c.value; })
+    .concat(String(($('pmOther') || {}).value || '').split(',').map(function (x) { return x.trim(); }).filter(String));
+  var body = { old: f.dataset.old || '', name: v.name, category: v.category, min: String(v.min).replace(/[,₹\s]/g, ''), max: String(v.max).replace(/[,₹\s]/g, ''), unit: v.unit, active: v.active !== '0', mines: mines };
+  if (!f.querySelector('[data-pf="active"]')) { delete body.active; delete body.mines; }   // Managers: the server keeps them
+  btn.disabled = true;
+  call('saveProduct', body).then(function (r) {
+    btn.disabled = false; $('modal').classList.remove('on'); toast(r.msg, 'ok');
+    prodApply(r);
+    if (S.pv && prodKey(S.pv.n) === prodKey(body.old || body.name)) openProduct(body.name);
+  }).catch(function (e) { btn.disabled = false; fail(e); });
+}
+/** A saved product list reaches this screen at once: the links, the dropdown, the Products tab. */
+function prodApply(r) {
+  if (r.products) S.products = r.products;
+  var L = S.flows.L2O;
+  if (L && r.names) L.base.forEach(function (b) {
+    if (b.k === L.material && !b.ro) { if (r.names.length) { b.t = 'select'; b.o = r.names; b.prod = 1; } else { b.t = 'text'; b.o = null; b.prod = 0; } }
+  });
+  saveCache();
+  if (S.view === 'prod') renderProducts(); else if (S.view === 'board') renderBoard(true);
+}
+function prodPickPdf(name) {
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'application/pdf';
+  inp.onchange = function () {
+    var f = inp.files && inp.files[0];
+    if (!f) return;
+    if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast('Choose a PDF file.', 'err'); return; }
+    if (f.size > 15 * 1024 * 1024) { toast('The PDF is too big (max 15 MB).', 'err'); return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var data = String(rd.result).replace(/^data:[^;]*;base64,/, 'data:application/pdf;base64,');
+      toast('Uploading “' + f.name + '”…');
+      call('uploadProductReport', name, data, f.name).then(function (r) {
+        toast(r.msg, 'ok'); prodApply({ products: r.products });
+        if (S.pv && prodKey(S.pv.n) === prodKey(name)) openProduct(name);
+      }).catch(fail);
+    };
+    rd.onerror = function () { toast('Could not read ' + f.name, 'err'); };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+
+/* ---------------------------------------------------------------- wiring */
+document.addEventListener('click', function (ev) {
+  var el = ev.target.closest && ev.target.closest('[data-prod]');
+  if (el) { ev.preventDefault(); ev.stopPropagation(); openProduct(el.dataset.prod); return; }
+  el = ev.target.closest && ev.target.closest('[data-act]');
+  if (!el) return;
+  var a = el.dataset.act;
+  if (a === 'pvClose') { pvClose(); }
+  else if (a === 'pvAddNote') { pvAddNote(el); }
+  else if (a === 'pvCopy') { pvCopy(el); }
+  else if (a === 'pvHidePng') { pvHidePng(); }
+  else if (a === 'pvDelNote') { pvDelNote(el.dataset.id); }
+  else if (a === 'prodNew') { prodForm(''); }
+  else if (a === 'prodEdit') { prodForm(el.dataset.n); }
+  else if (a === 'prodSave') { prodSave(el); }
+  else if (a === 'prodPdf') { prodPickPdf(el.dataset.n); }
+  else return;
+  ev.stopPropagation();
+}, true);   // capture: a product link inside a tile must not also open the lead
+document.addEventListener('input', function (ev) {
+  if (ev.target.id === 'prodQ') { S.prodQ = ev.target.value; clearTimeout(ev.target._t); ev.target._t = setTimeout(drawProducts, 200); }
+});
+/* New order: picking the mine refills the Material list with that mine's materials */
+document.addEventListener('change', function (ev) {
+  var t = ev.target, box = $('matFld');
+  if (!t.dataset || !t.dataset.mine || !box) return;
+  var old = box.querySelector('[data-fld]'), keep = old && old.value ? old.value : box.dataset.want;
+  old.outerHTML = matControl(box.dataset.k, t.value, keep);
+  $('matHint').innerHTML = matHint(t.value, box.dataset.want);
+});
+/* New lead: picking a product fills its category */
+document.addEventListener('change', function (ev) {
+  var t = ev.target, L = S.flows && S.flows.L2O;
+  if (!L || !t.closest || !t.closest('#newForm') || t.dataset.fld !== L.material) return;
+  var p = prodOf(t.value), cat = document.querySelector('#newForm [data-fld="' + L.category + '"]');
+  if (p && p.c && cat) { cat.value = p.c; cat.dispatchEvent(new Event('input', { bubbles: true })); }
+  var hint = $('prodHint');
+  var gen = S.me && /gen$/.test(S.me.role);   // form-only roles cannot open the details
+  if (hint) hint.innerHTML = p ? (priceText(p) ? 'Selling range ' + priceText(p) : '') +
+    (gen ? '' : (priceText(p) ? ' · ' : '') + '<a class="prod-a" data-prod="' + esc(p.n) + '">Product details</a>') : '';
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && $('pv') && $('pv').classList.contains('on')) { ev.stopPropagation(); pvClose(); }
+}, true);
+</script>

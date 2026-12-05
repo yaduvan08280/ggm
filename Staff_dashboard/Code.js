@@ -164,6 +164,7 @@ function _loadRenewals() {
 
 function _invalidate(which) {
   if (which === 'routine'   || which === 'all') _cacheDrop(K_ROU);   // the Newai checklist copy is separate (NewaiRoutine.js)
+  if (which === 'all') _tkReset();                                    // pull-to-refresh re-reads the Tonk checklist too (TonkRoutine.js)
   if (which === 'delegated' || which === 'all') _cacheDrop(K_DEL);
   if (which === 'renewal'   || which === 'all') _cacheDrop(K_REN);
   if (which === 'leave'     || which === 'all') _cacheDrop(K_LEV);
@@ -402,7 +403,7 @@ function getAllTasksForUser_(userName, forceFresh, doerFull, phone) {
         let staffFileUrl = data[i][12] ? String(data[i][12]).trim() : ""; 
         let rawStatus = data[i][8] ? String(data[i][8]).trim().toLowerCase() : "";
         let mappedStatus = 'pending';
-        if (rawStatus === 'done' || rawStatus === 'completed') mappedStatus = 'completed';
+        if (rawStatus === 'done' || rawStatus === 'completed' || rawStatus === 'yes' || rawStatus === 'no') mappedStatus = 'completed';
         else if (rawStatus === 'review') mappedStatus = 'review';
         else if (String(data[i][7]).trim() !== "") mappedStatus = 'completed'; 
 
@@ -473,6 +474,12 @@ function getAllTasksForUser_(userName, forceFresh, doerFull, phone) {
   if (_nwWanted(doer, isPeon)) {
       try { processRoutineData({ master: _nwLoad(doer, phone).recs.map(_nwAsRow), summary: [] }, "NEWAI_", "newai", true); }
       catch(e) { console.error('Newai checklist: ' + e); result.error = "Newai checklist could not be loaded. Pull to refresh."; }
+  }
+  // A Tonk person's checklist is in the TONK CHECKLIST sheet (TonkRoutine.js); before 23 Nov 2026
+  // it was never read, so Tonk staff (e.g. LALA, store) saw no daily / monthly tasks here.
+  if (_tkWanted(doer)) {
+      try { processRoutineData({ master: _tkLoad(doer, phone).rows, summary: [] }, "TONK_", "tonk", true); }
+      catch(e) { console.error('Tonk checklist: ' + e); result.error = "Tonk checklist could not be loaded. Pull to refresh."; }
   }
 
   try {
@@ -618,6 +625,11 @@ function markRoutineTaskDone(token, taskId, fileDataArray) {
       let exactTimeStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd/MM/yyyy HH:mm:ss"); 
       let isNewai = String(taskId).includes("NEWAI_");
       let cleanId = String(taskId).replace("NEWAI_", "").replace("JPR_", "").trim().toUpperCase();
+      if (String(taskId).startsWith("TONK_")) {
+          let tk = _tkSave(sess, [{ id: String(taskId).slice(5), done: true, files: finalFileStr }]);
+          _bumpVersion();
+          return tk.saved ? { success: true } : { success: false, message: tk.missed[0].why };
+      }
       if (isNewai) {
           let nw = _nwSave(sess, [{ id: cleanId, done: true, files: finalFileStr }]);
           _bumpVersion();
@@ -650,6 +662,8 @@ function markRoutineTaskDoneBatch(token, taskIdsArray) {
     let updatedCount = 0;
     let missed = [];    // not saved, with the reason: the page puts these back and says why
 
+    let tonkIds = taskIdsArray.filter(id => String(id).startsWith("TONK_")).map(id => String(id).slice(5).trim());
+    taskIdsArray = taskIdsArray.filter(id => !String(id).startsWith("TONK_"));
     let jprIds = taskIdsArray.filter(id => !String(id).includes("NEWAI_")).map(id => String(id).replace("JPR_", "").trim().toUpperCase());
     let newaiIds = taskIdsArray.filter(id => String(id).includes("NEWAI_")).map(id => String(id).replace("NEWAI_", "").trim().toUpperCase());
 
@@ -665,6 +679,11 @@ function markRoutineTaskDoneBatch(token, taskIdsArray) {
     if (newaiIds.length) {
         let nw = _nwSave(sess, newaiIds.map(id => ({ id: id, done: true })));
         updatedCount += nw.saved; missed = missed.concat(nw.missed);
+        _bumpVersion();
+    }
+    if (tonkIds.length) {
+        let tk = _tkSave(sess, tonkIds.map(id => ({ id: id, done: true })));
+        updatedCount += tk.saved; missed = missed.concat(tk.missed);
         _bumpVersion();
     }
     if (missed.length) {
@@ -770,6 +789,11 @@ function addRemarkToTask(token, taskId, remarkText, type, fileDataArray, isJustN
     } else if (type === 'routine') {
         let isNewai = searchId.startsWith("NEWAI_");
         let cleanId = searchId.replace("NEWAI_", "").replace("JPR_", "").trim();
+        if (searchId.startsWith("TONK_")) {
+            let tk = _tkSave(sess, [{ id: searchId.slice(5), done: !isJustNote, remark: remarkText, files: finalFileStr }]);
+            _bumpVersion();
+            return tk.saved ? { success: true, fileUrl: finalFileStr } : { success: false, message: tk.missed[0].why };
+        }
         if (isNewai) {
             let nw = _nwSave(sess, [{ id: cleanId, done: !isJustNote, remark: remarkText, files: finalFileStr }]);
             _bumpVersion();
